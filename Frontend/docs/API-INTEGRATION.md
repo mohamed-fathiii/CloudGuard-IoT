@@ -92,7 +92,8 @@ API/DB values are `UPPER_SNAKE_CASE`. The UI renders human labels with `humanize
 | Risk bands | `0–29`, `30–59`, `60–79`, `80–100` (D-07) |
 | Device status | `ONLINE`, `OFFLINE`, `COMPROMISED`, `MAINTENANCE`, `DECOMMISSIONED` |
 | Simulated policy state | `OPERATIONAL`, `QUARANTINED` (D-10; not a DB `device.status`) |
-| Device type | `SENSOR`, `CAMERA`, `GATEWAY`, `ACTUATOR`, `SMART_LOCK`, `OTHER` |
+| Device type | `SENSOR`, `CAMERA`, `GATEWAY`, `ACTUATOR`, `SMART_LOCK`, `OTHER`. The demo register also accepts a free-text type saved in `UPPER_SNAKE_CASE`; confirm with the backend whether custom values are allowed. |
+| Device IP | `ipAddress` is required in the register form (IPv4 or IPv6). Seeded fixtures use RFC 5737 documentation addresses; backend field name must be confirmed. |
 | Environment | `DEVELOPMENT`, `TESTING`, `STAGING`, `PRODUCTION`, `SIMULATION` |
 | Event source | `IOT_DEVICE`, `CLOUD_RESOURCE`, `SYSTEM` |
 | Event type | `UNAUTHORIZED_ACCESS`, `FAILED_LOGIN`, `MALWARE_DETECTED`, `ANOMALOUS_TRAFFIC`, `PORT_SCAN`, `PRIVILEGE_ESCALATION`, `CONFIGURATION_CHANGE`, `DATA_EXFILTRATION`, `FIRMWARE_TAMPERING`, `OTHER` |

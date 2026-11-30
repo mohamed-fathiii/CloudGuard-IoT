@@ -66,6 +66,7 @@ export function DeviceTable({ devices }: { devices: Device[] }) {
         <thead>
           <tr>
             <th>Device</th>
+            <th>IP address</th>
             <th>Type</th>
             <th>Status</th>
             <th>Simulation</th>
@@ -81,6 +82,7 @@ export function DeviceTable({ devices }: { devices: Device[] }) {
                 <div className="strong">{device.deviceName}</div>
                 <div className="dim mono" style={{ fontSize: 10 }}>{device.id}</div>
               </td>
+              <td className="mono">{device.ipAddress}</td>
               <td>{humanize(device.deviceType)}</td>
               <td><StatusChip status={device.status} /></td>
               <td><span className={`chip ${device.simulationState === "QUARANTINED" ? "high" : "neutral"}`}>{humanize(device.simulationState)}</span></td>

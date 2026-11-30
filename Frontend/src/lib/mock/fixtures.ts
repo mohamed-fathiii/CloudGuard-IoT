@@ -62,16 +62,16 @@ export const DETECTION_RULES: DetectionRule[] = RULE_DEFINITIONS.map((r) => ({
 }));
 
 const DEVICE_SEED = [
-  ["ESP32-01", "dev-100", "SENSOR", "ONLINE", false, "TESTING", 2, 24, "Lab A"],
-  ["ESP32-02", "dev-101", "SENSOR", "ONLINE", false, "TESTING", 1, 31, "Lab A"],
-  ["ESP32-03", "dev-102", "SENSOR", "ONLINE", false, "TESTING", 4, 12, "Lab B"],
-  ["SIM-04", "dev-103", "OTHER", "ONLINE", true, "SIMULATION", 1, 18, "Simulator"],
-  ["SIM-05", "dev-104", "OTHER", "ONLINE", true, "SIMULATION", 3, 9, "Simulator"],
-  ["SIM-06", "dev-105", "OTHER", "ONLINE", true, "SIMULATION", 0, 67, "Simulator"],
-  ["SIM-07", "dev-106", "OTHER", "ONLINE", true, "SIMULATION", 14, 88, "Simulator"],
-  ["SIM-08", "dev-107", "OTHER", "OFFLINE", true, "SIMULATION", 120, 41, "Simulator"],
-  ["SIM-09", "dev-108", "OTHER", "ONLINE", true, "SIMULATION", 2, 27, "Simulator"],
-  ["SIM-10", "dev-109", "OTHER", "ONLINE", true, "SIMULATION", 5, 15, "Simulator"],
+  ["ESP32-01", "dev-100", "SENSOR", "ONLINE", false, "TESTING", 2, 24, "Lab A", "192.0.2.10"],
+  ["ESP32-02", "dev-101", "SENSOR", "ONLINE", false, "TESTING", 1, 31, "Lab A", "192.0.2.11"],
+  ["ESP32-03", "dev-102", "SENSOR", "ONLINE", false, "TESTING", 4, 12, "Lab B", "192.0.2.12"],
+  ["SIM-04", "dev-103", "OTHER", "ONLINE", true, "SIMULATION", 1, 18, "Simulator", "192.0.2.13"],
+  ["SIM-05", "dev-104", "OTHER", "ONLINE", true, "SIMULATION", 3, 9, "Simulator", "192.0.2.14"],
+  ["SIM-06", "dev-105", "OTHER", "ONLINE", true, "SIMULATION", 0, 67, "Simulator", "192.0.2.15"],
+  ["SIM-07", "dev-106", "OTHER", "ONLINE", true, "SIMULATION", 14, 88, "Simulator", "192.0.2.16"],
+  ["SIM-08", "dev-107", "OTHER", "OFFLINE", true, "SIMULATION", 120, 41, "Simulator", "192.0.2.17"],
+  ["SIM-09", "dev-108", "OTHER", "ONLINE", true, "SIMULATION", 2, 27, "Simulator", "192.0.2.18"],
+  ["SIM-10", "dev-109", "OTHER", "ONLINE", true, "SIMULATION", 5, 15, "Simulator", "192.0.2.19"],
 ] as const;
 
 export const DEVICES: Device[] = DEVICE_SEED.map((d, i) => {
@@ -80,6 +80,7 @@ export const DEVICES: Device[] = DEVICE_SEED.map((d, i) => {
     id: d[0],
     deviceName: `${d[0]} · ${d[1]}`,
     deviceType: d[2],
+    ipAddress: d[9],
     model: i < 3 ? "ESP32-WROOM" : "Simulation profile",
     status: d[3],
     simulationState: d[0] === "SIM-07" ? "QUARANTINED" : "OPERATIONAL",

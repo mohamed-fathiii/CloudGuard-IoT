@@ -925,3 +925,31 @@ table.data td.id { font-family: "IBM Plex Mono", monospace; font-size: 11px; col
 .note-item { border-left: 2px solid var(--line); padding: 4px 0 4px 12px; }
 .note-item + .note-item { border-top: 1px solid var(--line-soft); }
 
+/* ---------- device topology ---------- */
+.topo-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line-soft); background: var(--bg-deep); }
+.topo-svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.topo-link { stroke: var(--line); stroke-width: 1; }
+.topo-link--normal { stroke: var(--accent-dark); }
+.topo-link--offline { stroke: var(--warning); }
+.topo-link--incident { stroke: var(--danger); }
+.topo-link--quarantined { stroke-dasharray: 4 4; }
+.topo-hub circle { fill: var(--surface-raised); stroke: var(--accent); stroke-width: 1.5; }
+.topo-hub text { fill: var(--text); font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.topo-hub .topo-hub-sub { fill: var(--muted); font-size: 9px; }
+.topo-node { stroke: var(--bg); stroke-width: 2; cursor: pointer; }
+.topo-node--normal { fill: var(--accent); }
+.topo-node--offline { fill: var(--warning); }
+.topo-node--incident { fill: var(--danger); }
+.topo-node--quarantined { stroke: var(--text); stroke-dasharray: 3 3; }
+.topo-node-label { fill: var(--bg-deep); font-family: "IBM Plex Mono", monospace; font-size: 9px; font-weight: 600; pointer-events: none; }
+.topo-node-name { fill: var(--text); font-family: "IBM Plex Sans", sans-serif; font-size: 11px; pointer-events: none; }
+.topo-node-ip { fill: var(--dim); font-family: "IBM Plex Mono", monospace; font-size: 9px; pointer-events: none; }
+.topo-node:focus-visible { outline: none; stroke: var(--text); stroke-width: 3; }
+.topo-legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+.topo-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.topo-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.topo-dot--normal { background: var(--accent); }
+.topo-dot--offline { background: var(--warning); }
+.topo-dot--incident { background: var(--danger); }
+.topo-dot--quarantined { background: var(--surface-raised); border: 1px dashed var(--text); }
+

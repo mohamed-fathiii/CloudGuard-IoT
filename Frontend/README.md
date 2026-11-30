@@ -49,12 +49,13 @@ The login page has one-click buttons for each account. Sign-up is intentionally 
 
 | Route | Functionality |
 |---|---|
-| `/login` | Validated sign-in, show/hide password, role selection, seeded-account fill, error and busy states |
+| `/login` | Validated sign-in, show/hide password, role selection, seeded-account fill (analyst and viewer only), error and busy states |
 | `/forgot-password` | Email validation, demo request-recorded state, no email sent |
 | `/reset-password` | Token display, password rules, confirm field, success state |
 | `/dashboard` | KPI metrics, 24-hour event trend SVG chart, risk/severity/status distributions, critical alerts, recent events, incident queue |
-| `/devices` | Search, status/simulation/risk filters, sorting, pagination, register-device form and modal |
-| `/devices/[id]` | Canonical device fields, observed baseline, risk explanation, related events/incidents, guarded isolate/reinstate and dry run |
+| `/devices` | Search (including IP), status/simulation/risk filters, sorting, pagination, register-device form with IP and reusable custom types, "See topology" link |
+| `/devices/topology` | Demo device-to-ingest graph; incident/offline/quarantined states styled differently; node opens the device record with a "Back to topology" link |
+| `/devices/[id]` | Canonical device fields including IP address, observed baseline, risk explanation, related events/incidents, guarded isolate/reinstate and dry run |
 | `/cloud-resources` | Simulated resource inventory, search/type filters, detail modal, simulated rescan |
 | `/events` | Search, severity/score/state/source/device/range filters, sorting, pagination, CSV export |
 | `/events/[id]` | Detection record, "Why this score" factor breakdown, guidance, related incident link |

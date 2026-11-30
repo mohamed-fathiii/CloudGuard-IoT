@@ -23,7 +23,10 @@ export type Severity = RiskLevel;
 export type DeviceStatus = "ONLINE" | "OFFLINE" | "COMPROMISED" | "MAINTENANCE" | "DECOMMISSIONED";
 /** Simulated policy state written by a response action (D-10). UI-ONLY unless backend exposes it. */
 export type SimulationState = "OPERATIONAL" | "QUARANTINED";
-export type DeviceType = "SENSOR" | "CAMERA" | "GATEWAY" | "ACTUATOR" | "SMART_LOCK" | "OTHER";
+export type CanonicalDeviceType = "SENSOR" | "CAMERA" | "GATEWAY" | "ACTUATOR" | "SMART_LOCK" | "OTHER";
+/** Custom types created in the demo register are kept in browser storage. The backend enum must be confirmed before integration. */
+export type DeviceType = CanonicalDeviceType | (string & {});
+export const CANONICAL_DEVICE_TYPES: CanonicalDeviceType[] = ["SENSOR", "CAMERA", "GATEWAY", "ACTUATOR", "SMART_LOCK", "OTHER"];
 export type Environment = "DEVELOPMENT" | "TESTING" | "STAGING" | "PRODUCTION" | "SIMULATION";
 
 /** Canonical `security_event.source_type`. */
@@ -74,6 +77,8 @@ export interface Device {
   id: string;
   deviceName: string;
   deviceType: DeviceType;
+  /** Demo IP address (RFC 5737 documentation range for seeded fixtures). */
+  ipAddress: string;
   model: string;
   status: DeviceStatus;
   simulationState: SimulationState;

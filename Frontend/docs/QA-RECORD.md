@@ -131,3 +131,23 @@ Confirm button     Run dry run (disabled until password and target are entered)
 - No real backend endpoint was exercised. All checks above used isolated demo fixtures.
 - In-memory demo mutations persist across client-side navigation for the browser session and reset on a full page reload. Backend persistence is out of scope.
 - Auth.js, server-side RBAC, allowlists, cooldown enforcement and audit persistence remain M1/backend responsibilities as documented in `API-INTEGRATION.md`.
+
+---
+
+## 8. Addendum — 30 November 2026 (device IP, custom types, topology, admin quick-login)
+
+**Scope:** frontend-only changes. Shodan, the global threat map, internal network scan and organization search were explicitly deferred.
+
+| Check | Evidence | Result |
+|---|---|---|
+| TypeScript strict | `npm run typecheck` (`tsc --noEmit`) | Passed with no errors |
+| Production build | `npm run build` | `✓ Compiled successfully in 9.0s`; `✓ Generating static pages (17/17)`; new `/devices/topology` route present |
+| Login accounts | `/login` DOM | Quick-fill buttons show analyst and viewer only; `admin@example.com` still signs in by typing it with the Administrator role |
+| Device IP | `/devices` table and row search | IP column rendered with `192.0.2.10`–`192.0.2.19`; searching `192.0.2.16` returned only `SIM-07 · dev-106` |
+| Register custom type | `+ Register device` → type `Other` → entered `Smart Meter`, IP `192.0.2.30` | Created `SIM-11`, displayed type `Smart Meter`, IP `192.0.2.30`; `localStorage["cloudguard.demo.deviceTypes"] === ["SMART_METER"]` |
+| Reusable type | Reopened register modal, then full reload | `SMART_METER` remained in the type dropdown |
+| Topology render | `/devices/topology` | SVG rendered 10 device nodes plus the ingest hub; legend covered normal/offline/incident/quarantined; SIM-07 carried incident + quarantined classes |
+| Topology navigation | Clicked `SIM-07` node | Opened `/devices/SIM-07?from=topology`; device page showed the IP and `← Back to topology`; clicking it returned to `/devices/topology` |
+| Console | Browser console during the checks | No errors or warnings observed |
+
+**Still not run:** automated suites, Lighthouse, real backend, Shodan/scan integration.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { SensitiveActionDialog } from "@/components/ConfirmDialog";
@@ -21,6 +21,11 @@ export default function DeviceDetailPage() {
   const [action, setAction] = useState<ResponseAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [fromTopology, setFromTopology] = useState(false);
+
+  useEffect(() => {
+    setFromTopology(new URLSearchParams(window.location.search).get("from") === "topology");
+  }, []);
 
   const { data, loading, error, reload } = useResource(async () => {
     const [device, eventPage, incidents] = await Promise.all([
@@ -33,7 +38,7 @@ export default function DeviceDetailPage() {
 
   if (loading && !data) return <div className="page"><Panel><StateBlock kind="loading" /></Panel></div>;
   if (error) return <div className="page"><ErrorBanner error={error} onRetry={reload} /></div>;
-  if (!data?.device) return <div className="page"><Panel><StateBlock kind="empty" title="Device not found" description={`No device with ID ${id} exists in this dataset.`} action={<Link href="/devices" className="btn">Back to devices</Link>} /></Panel></div>;
+  if (!data?.device) return <div className="page"><Panel><StateBlock kind="empty" title="Device not found" description={`No device with ID ${id} exists in this dataset.`} action={<Link href={fromTopology ? "/devices/topology" : "/devices"} className="btn">{fromTopology ? "Back to topology" : "Back to devices"}</Link>} /></Panel></div>;
 
   const device = data.device;
   const topEvent = [...data.events].sort((a, b) => b.riskScore - a.riskScore)[0];
@@ -63,7 +68,11 @@ export default function DeviceDetailPage() {
 
   return (
     <div className="page">
-      <div className="back-bar"><Link href="/devices" className="table-link">← All devices</Link></div>
+      <div className="back-bar">
+        {fromTopology
+          ? <Link href="/devices/topology" className="table-link">← Back to topology</Link>
+          : <Link href="/devices" className="table-link">← All devices</Link>}
+      </div>
       <div className="page-head">
         <div>
           <div className="eyebrow">DEVICE · {device.id}</div>
@@ -95,6 +104,7 @@ export default function DeviceDetailPage() {
               <KeyValue rows={[
                 { label: "Device ID", value: <span className="mono">{device.id}</span> },
                 { label: "Device type", value: humanize(device.deviceType) },
+                { label: "IP address", value: <span className="mono">{device.ipAddress}</span> },
                 { label: "Model", value: device.model },
                 { label: "Status", value: <StatusChip status={device.status} /> },
                 { label: "Environment", value: humanize(device.environment) },

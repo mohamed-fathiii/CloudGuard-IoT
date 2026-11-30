@@ -97,7 +97,7 @@ export default function LoginPage() {
 
           <div className="demo-accounts">
             <div className="demo-accounts-title">SEEDED DEMO ACCOUNTS</div>
-            {DEMO_ACCOUNTS.map((account) => (
+            {DEMO_ACCOUNTS.filter((account) => account.role !== "ADMINISTRATOR").map((account) => (
               <button key={account.email} type="button" className="demo-account" onClick={() => { setEmail(account.email); setPassword(account.password); setRole(account.role); setError(""); setFieldErrors({}); }}>
                 <span className="mono">{account.email}</span>
                 <span className="dim">{account.label}</span>

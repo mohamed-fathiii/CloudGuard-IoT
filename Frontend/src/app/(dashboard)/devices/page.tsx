@@ -1,16 +1,25 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { DeviceTable } from "@/components/Tables";
 import { ErrorBanner, Field, Modal, Pager, Panel, PanelHead, StateBlock } from "@/components/ui";
 import { useResource } from "@/hooks/useResource";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { createDevice, listDevices, toError } from "@/lib/api/services";
+import { createDevice, listDeviceTypes, listDevices, normalizeDeviceType, toError } from "@/lib/api/services";
+import { humanize } from "@/lib/format";
 import type { ApiError, DeviceType, Environment } from "@/lib/types";
 
-const DEVICE_TYPES: DeviceType[] = ["SENSOR", "CAMERA", "GATEWAY", "ACTUATOR", "SMART_LOCK", "OTHER"];
 const ENVIRONMENTS: Environment[] = ["SIMULATION", "TESTING", "DEVELOPMENT", "STAGING", "PRODUCTION"];
+
+function isValidIp(value: string): boolean {
+  const ip = value.trim();
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+    return ip.split(".").every((octet) => octet.length > 0 && Number(octet) <= 255);
+  }
+  return /^[0-9a-fA-F:]+$/.test(ip) && ip.includes(":");
+}
 
 export default function DevicesPage() {
   const { can, session } = useAuth();
@@ -24,7 +33,11 @@ export default function DevicesPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const [form, setForm] = useState({ deviceName: "", deviceType: "SENSOR" as DeviceType, model: "", environment: "SIMULATION" as Environment, location: "", isSimulated: true });
+  const [deviceTypes, setDeviceTypes] = useState<string[]>(() => listDeviceTypes());
+  const [form, setForm] = useState({
+    deviceName: "", deviceType: "SENSOR" as DeviceType, customType: "", ipAddress: "",
+    model: "", environment: "SIMULATION" as Environment, location: "", isSimulated: true,
+  });
 
   const { data, loading, error, reload } = useResource(
     () => listDevices({ search, status, simulationState, risk, sort, page, pageSize: 10 }),
@@ -37,15 +50,28 @@ export default function DevicesPage() {
 
   async function submitDevice(event: FormEvent) {
     event.preventDefault();
+    const customType = normalizeDeviceType(form.customType);
     if (form.deviceName.trim().length < 3) { setFormError("Device name must be at least 3 characters."); return; }
+    if (form.deviceType === "OTHER" && customType.length < 2) { setFormError("Type a name for the new device type."); return; }
+    if (!isValidIp(form.ipAddress)) { setFormError("Enter a valid IPv4 or IPv6 address."); return; }
     if (!form.model.trim()) { setFormError("Model is required."); return; }
     if (!form.location.trim()) { setFormError("Location is required."); return; }
     setBusy(true); setFormError("");
     try {
-      const created = await createDevice({ ...form, deviceName: form.deviceName.trim() }, session?.user.email ?? "demo");
+      const resolvedType: DeviceType = form.deviceType === "OTHER" ? customType : form.deviceType;
+      const created = await createDevice({
+        deviceName: form.deviceName.trim(),
+        deviceType: resolvedType,
+        ipAddress: form.ipAddress.trim(),
+        model: form.model.trim(),
+        environment: form.environment,
+        location: form.location.trim(),
+        isSimulated: form.isSimulated,
+      }, session?.user.email ?? "demo");
       notify(`Device ${created.id} registered in the demo inventory.`);
+      setDeviceTypes(listDeviceTypes());
       setOpen(false);
-      setForm({ deviceName: "", deviceType: "SENSOR", model: "", environment: "SIMULATION", location: "", isSimulated: true });
+      setForm({ deviceName: "", deviceType: "SENSOR", customType: "", ipAddress: "", model: "", environment: "SIMULATION", location: "", isSimulated: true });
       reload();
     } catch (cause) {
       setFormError(toError(cause).message);
@@ -63,6 +89,7 @@ export default function DevicesPage() {
           <p>Search, filter and inspect the registered IoT devices in this demo inventory.</p>
         </div>
         <div className="page-actions">
+          <Link href="/devices/topology" className="btn">See topology</Link>
           {can("manageDevices") ? (
             <button className="btn btn-primary" onClick={() => setOpen(true)}>+ Register device</button>
           ) : (
@@ -126,12 +153,20 @@ export default function DevicesPage() {
           </Field>
           <div className="row" style={{ gap: 12 }}>
             <div style={{ flex: 1 }}><Field label="Device type">
-              <div className="select-wrap"><select className="select" value={form.deviceType} onChange={(e) => setForm({ ...form, deviceType: e.target.value as DeviceType })}>{DEVICE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
+              <div className="select-wrap"><select className="select" value={form.deviceType} onChange={(e) => setForm({ ...form, deviceType: e.target.value as DeviceType, customType: "" })}>{deviceTypes.map((t) => <option key={t} value={t}>{humanize(t)}</option>)}</select></div>
             </Field></div>
             <div style={{ flex: 1 }}><Field label="Environment">
               <div className="select-wrap"><select className="select" value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value as Environment })}>{ENVIRONMENTS.map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
             </Field></div>
           </div>
+          <Field label="IP address">
+            <input className="input" value={form.ipAddress} onChange={(e) => setForm({ ...form, ipAddress: e.target.value })} placeholder="e.g. 192.0.2.30 (IPv4 or IPv6)" />
+          </Field>
+          {form.deviceType === "OTHER" && (
+            <Field label="New device type" hint="Saved as a reusable type. e.g. Smart Meter becomes SMART_METER.">
+              <input className="input" value={form.customType} onChange={(e) => setForm({ ...form, customType: e.target.value })} placeholder="e.g. Smart Meter" />
+            </Field>
+          )}
           <Field label="Model"><input className="input" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="Hardware or simulation profile" /></Field>
           <Field label="Location"><input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Lab, site or Simulator" /></Field>
           <label className="check-row"><input type="checkbox" checked={form.isSimulated} onChange={(e) => setForm({ ...form, isSimulated: e.target.checked })} /> <span>Simulated device</span></label>

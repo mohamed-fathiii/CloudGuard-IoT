@@ -17,6 +17,7 @@ import { paginate, riskLevel } from "@/lib/format";
 import type {
   ApiError,
   AuditEntry,
+  CanonicalDeviceType,
   CloudResource,
   DashboardSummary,
   DetectionRule,
@@ -35,6 +36,7 @@ import type {
   SystemSettings,
   User,
 } from "@/lib/types";
+import { CANONICAL_DEVICE_TYPES } from "@/lib/types";
 
 export const USE_MOCK = (process.env.NEXT_PUBLIC_USE_MOCK_DATA ?? "1") !== "0";
 
@@ -44,6 +46,45 @@ export const DEMO_ACCOUNTS: { email: string; password: string; role: Role; label
   { email: "analyst@example.com", password: "demo1234", role: "SECURITY_ANALYST", label: "Security Analyst" },
   { email: "viewer@example.com", password: "demo1234", role: "VIEWER", label: "Viewer" },
 ];
+
+/** Demo-only custom device types, persisted in the browser so they can be reused. */
+const CUSTOM_TYPES_KEY = "cloudguard.demo.deviceTypes";
+
+function readCustomTypes(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_TYPES_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((value): value is string =>
+      typeof value === "string" && value.length > 0 &&
+      !CANONICAL_DEVICE_TYPES.includes(value as CanonicalDeviceType),
+    );
+  } catch {
+    return [];
+  }
+}
+
+let customDeviceTypes = readCustomTypes();
+
+function saveCustomTypes(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify(customDeviceTypes));
+  } catch {
+    // Storage may be disabled; the in-memory list still works for this session.
+  }
+}
+
+/** Free-text device types are stored in UPPER_SNAKE_CASE, matching the canonical enum style. */
+export function normalizeDeviceType(value: string): string {
+  return value.trim().toUpperCase().replace(/[\s-]+/g, "_").replace(/[^A-Z0-9_]/g, "");
+}
+
+/** Canonical types plus any custom types created in this browser. */
+export function listDeviceTypes(): string[] {
+  return [...CANONICAL_DEVICE_TYPES, ...customDeviceTypes];
+}
 
 const wait = (ms = 160) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const clone = <T,>(value: T): T => structuredClone(value);
@@ -241,7 +282,7 @@ export async function listDevices(filters: DeviceFilters = {}): Promise<Page<Dev
     await wait();
     let rows = devices.filter((d) => {
       const scoreOk = !filters.risk || filters.risk === "ALL" || riskLevel(d.riskScore) === filters.risk;
-      return contains([d.id, d.deviceName, d.model, d.location], filters.search) &&
+      return contains([d.id, d.deviceName, d.model, d.location, d.ipAddress], filters.search) &&
         matches(d.status, filters.status) &&
         matches(d.simulationState, filters.simulationState) &&
         scoreOk;
@@ -276,6 +317,7 @@ export async function getDevice(id: string): Promise<Device | null> {
 export interface DeviceInput {
   deviceName: string;
   deviceType: DeviceType;
+  ipAddress: string;
   model: string;
   environment: Environment;
   location: string;
@@ -283,6 +325,12 @@ export interface DeviceInput {
 }
 
 export async function createDevice(input: DeviceInput, actor: string): Promise<Device> {
+  const deviceType = normalizeDeviceType(input.deviceType);
+  if (!deviceType) throw new RequestError(400, "INVALID_DEVICE_TYPE", "Device type is required.");
+  if (USE_MOCK && !CANONICAL_DEVICE_TYPES.includes(deviceType as CanonicalDeviceType) && !customDeviceTypes.includes(deviceType)) {
+    customDeviceTypes.push(deviceType);
+    saveCustomTypes();
+  }
   if (USE_MOCK) {
     await wait(260);
     if (devices.some((d) => d.deviceName.toLowerCase() === input.deviceName.toLowerCase())) {
@@ -292,7 +340,8 @@ export async function createDevice(input: DeviceInput, actor: string): Promise<D
     const device: Device = {
       id,
       deviceName: input.deviceName,
-      deviceType: input.deviceType,
+      deviceType,
+      ipAddress: input.ipAddress,
       model: input.model,
       status: "OFFLINE",
       simulationState: "OPERATIONAL",
@@ -311,7 +360,7 @@ export async function createDevice(input: DeviceInput, actor: string): Promise<D
     addAudit(actor, "CREATE_DEVICE", "DEVICE", id, "Device registered in demo inventory.");
     return device;
   }
-  return apiFetch<Device>(ENDPOINTS.devices.list, { method: "POST", body: input });
+  return apiFetch<Device>(ENDPOINTS.devices.list, { method: "POST", body: { ...input, deviceType } });
 }
 
 export async function setDeviceSimulationState(id: string, state: "OPERATIONAL" | "QUARANTINED"): Promise<Device | null> {
