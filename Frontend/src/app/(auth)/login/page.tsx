@@ -14,8 +14,8 @@ export default function LoginPage() {
   const router = useRouter();
   const { session, ready, signIn } = useAuth();
   const { notify } = useToast();
-  const [email, setEmail] = useState("admin@example.com");
-  const [password, setPassword] = useState("demo1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("ADMINISTRATOR");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
