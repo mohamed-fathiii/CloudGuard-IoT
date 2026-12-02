@@ -23,6 +23,7 @@ export const ENDPOINTS = {
   devices: {
     list: "/devices",
     detail: (id: string) => `/devices/${encodeURIComponent(id)}`,
+    scan: "/devices/scan",
   },
   cloudResources: {
     list: "/cloud-resources",

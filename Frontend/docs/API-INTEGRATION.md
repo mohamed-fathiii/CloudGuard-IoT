@@ -53,6 +53,7 @@ All paths are relative to `NEXT_PUBLIC_API_BASE_URL`. Constants live in `src/lib
 | Dashboard | `GET /dashboard/summary` | Adapter option | Returns only `totalDevices`, `totalCloudResources`, `totalSecurityEvents`, `openIncidents`, `criticalIncidents` (illustrative) |
 | Dashboard | `GET /dashboard/recent-events`, `GET /dashboard/recent-incidents` | Overview | Response shape unconfirmed; adapter accepts array or `Page<T>` |
 | Devices | `GET /devices`, `POST /devices`, `GET/PATCH/DELETE /devices/{deviceId}` | Devices list/detail, register | Proposed; filters sent as query params |
+| Device discovery | `POST /devices/scan` | Devices → **Scan network** | **Frontend convention, not implemented by the backend yet.** Backend performs the real scan and persists devices; see section 3.1. Demo mode simulates the response |
 | Cloud resources | `GET /cloud-resources`, `POST /cloud-resources`, `GET/PATCH/DELETE /cloud-resources/{resourceId}` | Cloud Resources | Proposed; rescan uses `POST /cloud-resources/rescan` (frontend convention, needs confirmation) |
 | Security events | `GET /security-events`, `POST /security-events`, `GET /security-events/{eventId}`, `POST /security-events/bulk` | Events list/detail | Proposed; list accepts `search`, severity, score, source, device, range, sort, `page`, `pageSize` |
 | Risk assessments | `GET /risk-assessments`, `POST /risk-assessments`, `GET /risk-assessments/{assessmentId}` | Event score explanation | Proposed; frontend currently receives score/factors with the event; confirm whether a separate call is required |
@@ -65,6 +66,49 @@ All paths are relative to `NEXT_PUBLIC_API_BASE_URL`. Constants live in `src/lib
 ### Dashboard derivation
 
 `getDashboardSummary()` currently fetches devices, cloud resources, events and incidents through their list endpoints and derives KPIs, distributions and the 24-hour trend locally. This keeps charts consistent between demo and live modes. If the backend provides a richer summary or analytics endpoint, replace the body of that one function; no page changes are required.
+
+### 3.1 Network discovery contract (`POST /devices/scan`)
+
+Browsers cannot scan a LAN: JavaScript has no ARP/ICMP/raw-socket access. The frontend therefore only **requests** a scan; the backend performs it (`nmap`/`arp-scan`/mDNS/SSDP/SNMP), persists the results, and returns them. A scan run on the EC2 host discovers that host's VPC subnet, not the user's home or office LAN — LAN discovery needs an agent inside that network.
+
+Request: `POST /devices/scan` with an empty JSON body. No query parameters.
+
+Response (inside the normal envelope; `apiFetch` unwraps `data`). A bare array of devices is also accepted as a fallback.
+
+```json
+{
+  "scannedAt": "2026-12-02T10:00:00.000Z",
+  "found": 6,
+  "added": 6,
+  "skipped": 0,
+  "devices": [
+    {
+      "id": "DEV-123",
+      "deviceName": "camera-01",
+      "deviceType": "CAMERA",
+      "ipAddress": "192.168.1.50",
+      "model": "ONVIF",
+      "status": "ONLINE",
+      "simulationState": "OPERATIONAL",
+      "environment": "PRODUCTION",
+      "isSimulated": false,
+      "lastSeenAt": "2026-12-02T10:00:00.000Z",
+      "riskScore": 0,
+      "riskLevel": "LOW",
+      "incidentCount": 0,
+      "firmwareVersion": "unknown",
+      "location": "LAN",
+      "topicNamespace": "devices/dev-123/telemetry",
+      "baseline": { "messageRate": 0, "payloadSize": 0, "allowedTopics": [], "reconnectRate": 0, "observedWindow": "no baseline yet" }
+    }
+  ]
+}
+```
+
+- `found` = detected devices, including ones already in the inventory; `added` = newly persisted; `skipped` = duplicates ignored.
+- `devices` should contain at least the newly discovered devices. The Devices page reloads `GET /devices` after the call, and the topology page reads `GET /devices?pageSize=100`, so persisted devices appear in both without extra work.
+- The button is gated by the `manageDevices` permission (Administrator) and shows the backend error message on failure. Until this endpoint exists, real mode returns `404` and the UI reports it.
+- Demo mode (`NEXT_PUBLIC_USE_MOCK_DATA=1`) simulates six discoveries in `192.0.2.40–45` and labels the result as simulated; it sends nothing to the network.
 
 ---
 

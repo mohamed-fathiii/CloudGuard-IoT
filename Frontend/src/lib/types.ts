@@ -94,6 +94,22 @@ export interface Device {
   baseline: DeviceBaseline;
 }
 
+/**
+ * Result of a backend network-discovery scan (`POST /devices/scan`).
+ * In demo mode the devices are synthetic; in real mode the backend owns the
+ * scan and returns the devices it persisted.
+ */
+export interface NetworkScanResult {
+  scannedAt: string;
+  /** Devices the scan detected, including ones already in the inventory. */
+  found: number;
+  /** Devices newly persisted by the scan. */
+  added: number;
+  /** Detected devices that already existed and were not duplicated. */
+  skipped: number;
+  devices: Device[];
+}
+
 export interface CloudResource {
   id: string;
   resourceName: string;

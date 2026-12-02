@@ -7,9 +7,9 @@ import { ErrorBanner, Field, Modal, Pager, Panel, PanelHead, StateBlock } from "
 import { useResource } from "@/hooks/useResource";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { createDevice, listDeviceTypes, listDevices, normalizeDeviceType, toError } from "@/lib/api/services";
-import { humanize } from "@/lib/format";
-import type { ApiError, DeviceType, Environment } from "@/lib/types";
+import { createDevice, listDeviceTypes, listDevices, normalizeDeviceType, scanNetwork, toError, USE_MOCK } from "@/lib/api/services";
+import { formatDate, humanize } from "@/lib/format";
+import type { ApiError, DeviceType, Environment, NetworkScanResult } from "@/lib/types";
 
 const ENVIRONMENTS: Environment[] = ["SIMULATION", "TESTING", "DEVELOPMENT", "STAGING", "PRODUCTION"];
 
@@ -32,6 +32,8 @@ export default function DevicesPage() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [lastScan, setLastScan] = useState<NetworkScanResult | null>(null);
   const [formError, setFormError] = useState("");
   const [deviceTypes, setDeviceTypes] = useState<string[]>(() => listDeviceTypes());
   const [form, setForm] = useState({
@@ -46,6 +48,29 @@ export default function DevicesPage() {
 
   function resetFilters() {
     setSearch(""); setStatus("ALL"); setSimulationState("ALL"); setRisk("ALL"); setSort("risk-desc"); setPage(1);
+  }
+
+  async function runNetworkScan() {
+    setScanning(true);
+    try {
+      const result = await scanNetwork(session?.user.email ?? "demo");
+      setLastScan(result);
+      if (result.added > 0) {
+        // Discovered devices start at risk 0, so surface them instead of leaving
+        // them at the bottom of the default risk-sorted list.
+        setSearch(""); setStatus("ALL"); setSimulationState("ALL"); setRisk("ALL"); setSort("seen-desc"); setPage(1);
+      }
+      notify(
+        result.added > 0
+          ? `Scan complete · ${result.added} new device${result.added === 1 ? "" : "s"} added.`
+          : `Scan complete · ${result.found} detected, no new devices.`,
+      );
+      reload();
+    } catch (cause) {
+      notify(toError(cause).message, "error");
+    } finally {
+      setScanning(false);
+    }
   }
 
   async function submitDevice(event: FormEvent) {
@@ -86,14 +111,24 @@ export default function DevicesPage() {
         <div>
           <div className="eyebrow">ASSET INVENTORY</div>
           <h2>Devices</h2>
-          <p>Search, filter and inspect the registered IoT devices in this demo inventory.</p>
+          <p>Search, filter and inspect the registered IoT devices. Scan network discovers devices through the backend and adds them to this inventory and the topology.</p>
         </div>
         <div className="page-actions">
           <Link href="/devices/topology" className="btn">See topology</Link>
           {can("manageDevices") ? (
-            <button className="btn btn-primary" onClick={() => setOpen(true)}>+ Register device</button>
+            <>
+              <button
+                className="btn"
+                onClick={runNetworkScan}
+                disabled={scanning}
+                title="Calls POST /api/v1/devices/scan. Demo mode simulates discovery; it does not scan your real network."
+              >
+                {scanning ? "Scanning…" : "Scan network"}
+              </button>
+              <button className="btn btn-primary" onClick={() => setOpen(true)} disabled={scanning}>+ Register device</button>
+            </>
           ) : (
-            <span className="toolbar-note">Registering devices requires the Administrator role.</span>
+            <span className="toolbar-note">Scanning and registering devices requires the Administrator role.</span>
           )}
         </div>
       </div>
@@ -127,6 +162,13 @@ export default function DevicesPage() {
           <div className="filter-spacer" />
           <button className="btn btn-sm btn-quiet" onClick={resetFilters}>Clear filters</button>
         </div>
+
+        {lastScan && (
+          <div className="notice info" role="status" style={{ marginBottom: 12 }}>
+            Last scan {formatDate(lastScan.scannedAt)} UTC · {lastScan.found} detected · {lastScan.added} added · {lastScan.skipped} already known.
+            {USE_MOCK ? " Demo mode: simulated discovery, no packets were sent to your network." : ""}
+          </div>
+        )}
 
         <ErrorBanner error={error as ApiError | null} onRetry={reload} />
         {loading && !data ? <StateBlock kind="loading" /> : data && data.items.length > 0 ? (

@@ -151,3 +151,23 @@ Confirm button     Run dry run (disabled until password and target are entered)
 | Console | Browser console during the checks | No errors or warnings observed |
 
 **Still not run:** automated suites, Lighthouse, real backend, Shodan/scan integration.
+
+---
+
+## 9. Addendum — 2 December 2026 (network discovery — demo mode)
+
+**Scope:** frontend-only. `POST /api/v1/devices/scan` is defined as the frontend contract but is not implemented by the backend yet. Verified against a production build (`next build` + `next start -p 3100`) with `NEXT_PUBLIC_USE_MOCK_DATA=1`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| TypeScript strict | `npm run typecheck` | Passed with no errors |
+| Production build | `npm run build` | `✓ Compiled successfully in 7.6s`; `✓ Generating static pages (17/17)`; `/devices` bundle grew to 3.87 kB |
+| Scan button visibility | Signed in as `admin@example.com` (Administrator) | **Scan network** and **+ Register device** both shown; non-admin roles see the permission note (not exercised in this run) |
+| Demo scan | Clicked **Scan network** on `/devices` | Notice: `6 detected · 6 added · 0 already known`; toast: `Scan complete · 6 new devices added.`; six rows appeared at the top (`CAM-DISCOVERED-01` … `SENSOR-DISCOVERED-02`, IPs `192.0.2.40`–`.45`) |
+| Filter/sort adjustment | Same scan | Page reset filters and switched to `Last seen: newest` so risk-0 discoveries are visible instead of sinking to the last page |
+| Re-scan deduplication | Clicked **Scan network** again | Notice: `6 detected · 0 added · 6 already known`; toast: `Scan complete · 6 detected, no new devices.`; no duplicates created |
+| Topology integration | Client-side navigation to `/devices/topology` (preserves in-memory state) | 16 device nodes rendered; compact two-ring mode active; legend counts `13 normal / 1 offline / 2 incident / 1 quarantined`; all six discovered devices present |
+| Node navigation | Clicked `CAM-DISCOVERED-01` | Opened `/devices/SIM-11?from=topology`; page showed IP `192.0.2.40` and location `Network scan (demo)`; **Back to topology** link present |
+| Console | Browser console during all steps | No errors or warnings |
+
+**Not run / limits:** real backend scan (`404` until the endpoint exists); LAN discovery; the mock state resets on a full reload. A browser cannot scan a LAN, and an EC2-hosted backend would scan its own VPC subnet, not a home/office network — see `API-INTEGRATION.md` §3.1.

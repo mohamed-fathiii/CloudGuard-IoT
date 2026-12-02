@@ -53,8 +53,8 @@ The login page has one-click buttons for each account. Sign-up is intentionally 
 | `/forgot-password` | Email validation, demo request-recorded state, no email sent |
 | `/reset-password` | Token display, password rules, confirm field, success state |
 | `/dashboard` | KPI metrics, 24-hour event trend SVG chart, risk/severity/status distributions, critical alerts, recent events, incident queue |
-| `/devices` | Search (including IP), status/simulation/risk filters, sorting, pagination, register-device form with IP and reusable custom types, "See topology" link |
-| `/devices/topology` | Demo device-to-ingest graph; incident/offline/quarantined states styled differently; node opens the device record with a "Back to topology" link |
+| `/devices` | Search (including IP), status/simulation/risk filters, sorting, pagination, register-device form with IP and reusable custom types, "Scan network" discovery, "See topology" link |
+| `/devices/topology` | Demo device-to-ingest graph; incident/offline/quarantined states styled differently; two-ring compact layout above 14 devices; node opens the device record with a "Back to topology" link |
 | `/devices/[id]` | Canonical device fields including IP address, observed baseline, risk explanation, related events/incidents, guarded isolate/reinstate and dry run |
 | `/cloud-resources` | Simulated resource inventory, search/type filters, detail modal, simulated rescan |
 | `/events` | Search, severity/score/state/source/device/range filters, sorting, pagination, CSV export |
@@ -96,6 +96,8 @@ Global shell: collapsible sidebar, responsive topbar, dark/light theme, notifica
 
 Mock data is enabled by default (`NEXT_PUBLIC_USE_MOCK_DATA=1`). It includes 3 users, 10 devices, 3 simulated cloud resources, 42 events, 3 incidents, 3 response records and audit entries. These numbers match the implementation-plan seed targets.
 
+In demo mode, **Scan network** simulates six discoveries (`192.0.2.40`–`192.0.2.45`) and adds them to the in-memory inventory, so they also appear in the topology. It never touches the real network. In real mode the button calls `POST /api/v1/devices/scan`; the backend performs the scan and persists the devices (see `docs/API-INTEGRATION.md` §3.1).
+
 To call the backend instead:
 
 1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_USE_MOCK_DATA=0`.
@@ -113,6 +115,7 @@ See [`docs/API-INTEGRATION.md`](docs/API-INTEGRATION.md) for the full list. In s
 
 - Auth.js credentials session and server-side RBAC (M1) must replace `AuthContext`.
 - Every `/api/v1` endpoint in `src/lib/api/endpoints.ts` is proposed and needs confirmation.
+- `POST /api/v1/devices/scan` does not exist yet; until the backend adds it, real-mode scans fail with `404`. Demo mode simulates the response.
 - The API doc's lowercase example enum values conflict with the canonical uppercase vocabularies; the frontend uses canonical values.
 - Dashboard distributions are derived from list endpoints because the proposed summary endpoint only returns five counters.
 - Simulated response state changes and audit entries are currently in-memory only.

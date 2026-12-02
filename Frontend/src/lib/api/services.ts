@@ -27,6 +27,7 @@ import type {
   ExecutionType,
   Incident,
   IncidentStatus,
+  NetworkScanResult,
   Page,
   ResponseAction,
   ResponseRecord,
@@ -361,6 +362,84 @@ export async function createDevice(input: DeviceInput, actor: string): Promise<D
     return device;
   }
   return apiFetch<Device>(ENDPOINTS.devices.list, { method: "POST", body: { ...input, deviceType } });
+}
+
+/**
+ * Synthetic devices returned by a demo-mode network scan. Addresses are in the
+ * RFC 5737 documentation range so nothing points at a real host.
+ */
+const DISCOVERY_POOL: { name: string; type: CanonicalDeviceType; model: string; ipAddress: string }[] = [
+  { name: "CAM-DISCOVERED-01", type: "CAMERA", model: "ONVIF network camera", ipAddress: "192.0.2.40" },
+  { name: "SENSOR-DISCOVERED-01", type: "SENSOR", model: "MQTT environment sensor", ipAddress: "192.0.2.41" },
+  { name: "GATEWAY-DISCOVERED-01", type: "GATEWAY", model: "Edge MQTT gateway", ipAddress: "192.0.2.42" },
+  { name: "LOCK-DISCOVERED-01", type: "SMART_LOCK", model: "Bluetooth smart lock", ipAddress: "192.0.2.43" },
+  { name: "ACTUATOR-DISCOVERED-01", type: "ACTUATOR", model: "Zone valve actuator", ipAddress: "192.0.2.44" },
+  { name: "SENSOR-DISCOVERED-02", type: "SENSOR", model: "Temperature probe", ipAddress: "192.0.2.45" },
+];
+
+/**
+ * Ask the backend to scan the network and return the devices it discovered.
+ * Demo mode simulates the same contract so the UI can be exercised without a
+ * backend; it never touches the real network.
+ */
+export async function scanNetwork(actor: string): Promise<NetworkScanResult> {
+  if (USE_MOCK) {
+    await wait(1200);
+    const scannedAt = new Date().toISOString();
+    const knownIps = new Set(devices.map((d) => d.ipAddress));
+    const knownNames = new Set(devices.map((d) => d.deviceName.toLowerCase()));
+    const discovered: Device[] = [];
+
+    for (const item of DISCOVERY_POOL) {
+      if (knownIps.has(item.ipAddress) || knownNames.has(item.name.toLowerCase())) continue;
+      const id = `SIM-${String(nextDeviceNumber++).padStart(2, "0")}`;
+      discovered.push({
+        id,
+        deviceName: item.name,
+        deviceType: item.type,
+        ipAddress: item.ipAddress,
+        model: item.model,
+        status: "ONLINE",
+        simulationState: "OPERATIONAL",
+        environment: "SIMULATION",
+        isSimulated: true,
+        lastSeenAt: scannedAt,
+        riskScore: 0,
+        riskLevel: "LOW",
+        incidentCount: 0,
+        firmwareVersion: "discovered",
+        location: "Network scan (demo)",
+        topicNamespace: `devices/${id.toLowerCase()}/telemetry`,
+        baseline: { messageRate: 0, payloadSize: 0, allowedTopics: [], reconnectRate: 0, observedWindow: "no baseline yet" },
+      });
+      knownIps.add(item.ipAddress);
+      knownNames.add(item.name.toLowerCase());
+    }
+
+    devices.unshift(...discovered);
+    addAudit(actor, "SCAN_NETWORK", "DEVICE", "NETWORK", `Simulated network scan: ${DISCOVERY_POOL.length} detected, ${discovered.length} added.`);
+
+    return {
+      scannedAt,
+      found: DISCOVERY_POOL.length,
+      added: discovered.length,
+      skipped: DISCOVERY_POOL.length - discovered.length,
+      devices: discovered,
+    };
+  }
+
+  const raw = await apiFetch<NetworkScanResult | Device[]>(ENDPOINTS.devices.scan, { method: "POST", body: {} });
+  if (Array.isArray(raw)) {
+    return { scannedAt: new Date().toISOString(), found: raw.length, added: raw.length, skipped: 0, devices: raw };
+  }
+  const scanned = raw?.devices ?? [];
+  return {
+    scannedAt: raw?.scannedAt || new Date().toISOString(),
+    found: raw?.found ?? scanned.length,
+    added: raw?.added ?? scanned.length,
+    skipped: raw?.skipped ?? 0,
+    devices: scanned,
+  };
 }
 
 export async function setDeviceSimulationState(id: string, state: "OPERATIONAL" | "QUARANTINED"): Promise<Device | null> {
