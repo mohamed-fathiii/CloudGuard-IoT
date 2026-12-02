@@ -41,7 +41,7 @@ Any seeded account works with password `demo1234`; select the matching role:
 | `analyst@example.com` | Security Analyst |
 | `viewer@example.com` | Viewer |
 
-The login page has one-click buttons for each account. Sign-up is intentionally not offered: the documented model is administrator-provisioned accounts; M1 owns authentication.
+The login page has one-click buttons for the analyst and viewer accounts; `admin@example.com` is typed manually. Sign-up is intentionally not offered: the documented model is administrator-provisioned accounts; M1 owns authentication.
 
 ---
 
@@ -75,6 +75,7 @@ Global shell: collapsible sidebar, responsive topbar, dark/light theme, notifica
 
 - **Stack:** Next.js 15.5 App Router, React 19, TypeScript 5.8 strict, Tailwind CSS 3.4, CSS design tokens in `src/app/globals.css`.
 - **Typography:** IBM Plex Sans + IBM Plex Mono. Deliberately not Inter, per `read this first.txt`.
+- **Brand assets:** `public/logo.png` (512×512, rendered at 30×30 by `src/components/Logo.tsx` on the sidebar, boot screen and auth pages). `src/app/icon.png` and `src/app/apple-icon.png` supply the browser favicon and Apple touch icon through Next.js file conventions.
 - **Visual system:** dark graphite surface, teal accent, hairline borders, 3px radii, square-line icons, tabular mono numerics. No gradients, glow, glassmorphism, emoji navigation, fake stats or marketing sections.
 - **Routes:** App Router route groups `(auth)` and `(dashboard)`; the dashboard layout owns the shell and the demo session guard.
 - **Layers:**

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon } from "./Icon";
+import { Logo } from "./Logo";
 import { NAV_GROUPS, pageMeta } from "@/lib/nav";
 import { USE_MOCK } from "@/lib/api/services";
 import { ROLE_LABELS, useAuth } from "@/context/AuthContext";
@@ -38,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!ready || !session) {
     return (
       <div className="boot">
-        <div className="brand-mark" aria-hidden="true" />
+        <Logo />
         <span className="mono">Restoring demo session…</span>
       </div>
     );
@@ -72,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main">Skip to content</a>
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
+          <Logo />
           <div>
             <div className="brand-name">CLOUDGUARD</div>
             <div className="brand-sub">IoT Security Console</div>

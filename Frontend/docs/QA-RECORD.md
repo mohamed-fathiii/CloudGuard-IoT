@@ -171,3 +171,24 @@ Confirm button     Run dry run (disabled until password and target are entered)
 | Console | Browser console during all steps | No errors or warnings |
 
 **Not run / limits:** real backend scan (`404` until the endpoint exists); LAN discovery; the mock state resets on a full reload. A browser cannot scan a LAN, and an EC2-hosted backend would scan its own VPC subnet, not a home/office network — see `API-INTEGRATION.md` §3.1.
+
+---
+
+## 10. Addendum — 2 December 2026 (brand logo and app icon)
+
+**Source:** supplied `logo.jpeg` (504×471, dark navy background). Centre-cropped to a 471×471 square and resized with high-quality bicubic interpolation; no recolouring.
+
+| Asset | Purpose | Evidence |
+|---|---|---|
+| `public/logo.png` (512×512) | UI logo via `src/components/Logo.tsx` (sidebar, boot screen, login/forgot/reset brand) | Rendered at 30×30 with an 8px radius; `naturalWidth = 512`; no layout shift |
+| `src/app/icon.png` (512×512) | Browser favicon (Next.js file convention) | `<link rel="icon" href="/icon.png?…">` emitted in the document head |
+| `src/app/apple-icon.png` (180×180) | Apple touch icon | `<link rel="apple-touch-icon" href="/apple-icon.png?…">` emitted |
+
+| Check | Result |
+|---|---|
+| TypeScript strict | Passed with no errors |
+| Production build | `✓ Compiled successfully in 5.8s`; `✓ Generating static pages (19/19)`; `/icon.png` and `/apple-icon.png` routes present |
+| Login page logo | Image loaded from `/logo.png`, rendered 30×30, no console errors |
+| Dashboard shell | Sidebar logo loaded at 30×30 (left 20, top 17); no console errors or warnings |
+
+**Not run:** favicon appearance at 16px in every browser, and light-theme visual review after the logo change (the mark keeps its own dark tile, so it remains legible on the light surface).

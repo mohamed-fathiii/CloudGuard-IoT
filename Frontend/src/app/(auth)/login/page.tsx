@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
+import { Logo } from "@/components/Logo";
 import { Field } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -52,7 +53,7 @@ export default function LoginPage() {
     <div className="auth-page">
       <div className="auth-panel">
         <div className="auth-brand">
-          <span className="brand-mark" aria-hidden="true" />
+          <Logo />
           <div>
             <div className="brand-name">CLOUDGUARD</div>
             <div className="brand-sub">IoT Security Console</div>
