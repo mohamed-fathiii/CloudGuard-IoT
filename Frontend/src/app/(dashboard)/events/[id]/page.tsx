@@ -7,6 +7,23 @@ import { useResource } from "@/hooks/useResource";
 import { getEvent } from "@/lib/api/services";
 import { formatDate, humanize } from "@/lib/format";
 
+type Factor = { ruleId: string; label: string; detail: string; points: number };
+
+/** The API may send factors as an array, a JSON string, an object, or null. Always return an array. */
+function toFactors(value: unknown): Factor[] {
+  let v: unknown = value;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  if (Array.isArray(v)) return v as Factor[];
+  if (v && typeof v === "object") return Object.values(v as Record<string, Factor>);
+  return [];
+}
+
 export default function EventDetailPage() {
   const params = useParams<{ id: string }>();
   const { data: event, loading, error, reload } = useResource(() => getEvent(params.id), [params.id]);
@@ -14,6 +31,8 @@ export default function EventDetailPage() {
   if (loading && !event) return <div className="page"><Panel><StateBlock kind="loading" /></Panel></div>;
   if (error) return <div className="page"><ErrorBanner error={error} onRetry={reload} /></div>;
   if (!event) return <div className="page"><Panel><StateBlock kind="empty" title="Event not found" description={`No event with ID ${params.id} exists in this dataset.`} action={<Link href="/events" className="btn">Back to events</Link>} /></Panel></div>;
+
+  const factors = toFactors(event.factors);
 
   return (
     <div className="page">
@@ -41,16 +60,20 @@ export default function EventDetailPage() {
             <div className="panel-body">
               <div className="explanation">{event.explanation}</div>
               <div style={{ marginTop: 16 }}>
-                {event.factors.map((factor) => (
-                  <div className="factor" key={`${factor.ruleId}-${factor.label}`}>
-                    <span className="mono dim" style={{ width: 42, fontSize: 10 }}>{factor.ruleId}</span>
-                    <span style={{ flex: 1 }}>
-                      <span className="strong">{factor.label}</span>
-                      <span className="dim" style={{ display: "block", fontSize: 11, marginTop: 2 }}>{factor.detail}</span>
-                    </span>
-                    <span className="factor-points">+{factor.points}</span>
-                  </div>
-                ))}
+                {factors.length === 0 ? (
+                  <p className="muted" style={{ fontSize: 12 }}>No scoring factors were recorded for this event.</p>
+                ) : (
+                  factors.map((factor, index) => (
+                    <div className="factor" key={`${factor.ruleId}-${factor.label}-${index}`}>
+                      <span className="mono dim" style={{ width: 42, fontSize: 10 }}>{factor.ruleId}</span>
+                      <span style={{ flex: 1 }}>
+                        <span className="strong">{factor.label}</span>
+                        <span className="dim" style={{ display: "block", fontSize: 11, marginTop: 2 }}>{factor.detail}</span>
+                      </span>
+                      <span className="factor-points">+{factor.points}</span>
+                    </div>
+                  ))
+                )}
               </div>
               <div className="dim" style={{ fontSize: 10, marginTop: 14, lineHeight: 1.7 }}>
                 Score from the prototype rule-based engine; a triage aid, not a probability of compromise. Severity bands: Low 0–29 · Medium 30–59 · High 60–79 · Critical 80–100.
