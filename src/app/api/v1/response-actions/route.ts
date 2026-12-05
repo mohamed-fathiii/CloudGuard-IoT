@@ -63,11 +63,14 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
       startedAt: responseAction.startedAt,
       completedAt: responseAction.completedAt,
       createdAt: responseAction.createdAt,
-      /* الجهاز المستهدف: أول جهاز مرتبط بالحادث — العمود الأب مؤهّل */
+      /* الجهاز المستهدف: أول جهاز مرتبط بالحادث.
+         ⚠️ في استعلام فيه leftJoin(incident) ممنوع تأهيل العمود بالاسم
+         المؤهل `${incident}.${...}` (PostgreSQL 42P01) — فبنستخدم اسم
+         الجدول الحقيقي داخل جزء SQL خام. */
       targetId: sql<string | null>`(
         select se.device_id from incident_event ie
         join security_event se on se.event_id = ie.event_id
-        where ie.incident_id = ${incident}.${incident.incidentId}
+        where ie.incident_id = incident.incident_id
           and se.device_id is not null
         limit 1
       )`,

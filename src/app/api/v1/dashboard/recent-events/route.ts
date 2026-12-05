@@ -49,15 +49,18 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
       createdAt: securityEvent.createdAt,
       deviceName: device.deviceName,
       resourceName: cloudResource.resourceName,
-      /* آخر تقييم خطر للحدث — مؤهّل باسم الجدول الأب */
+      /* آخر تقييم خطر للحدث.
+         ⚠️ في استعلام فيه FROM security_event ممنوع نأهّل العمود
+         بالاسم المؤهل `${securityEvent}.${...}` (PostgreSQL 42P01) —
+         فبنسخدم جزء SQL خام فيه اسم الجدول الحقيقي. */
       riskScore: sql<number>`coalesce((
         select ra.risk_score from risk_assessment ra
-        where ra.event_id = ${securityEvent}.${securityEvent.eventId}
+        where ra.event_id = security_event.event_id
         order by ra.assessed_at desc limit 1
       ), 0)::int`,
       riskLevel: sql<string>`coalesce((
         select ra.risk_level from risk_assessment ra
-        where ra.event_id = ${securityEvent}.${securityEvent.eventId}
+        where ra.event_id = security_event.event_id
         order by ra.assessed_at desc limit 1
       ), 'LOW')`,
     })
