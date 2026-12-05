@@ -62,8 +62,9 @@ Date: 2026-12-05 (UTC)
 - Failure fixed during this step: the EC2 unit initially ran `/usr/bin/node` v18 and crashed on TypeScript; `ExecStart` now uses the nvm Node v24 path.
 - Not tested: full host reboot, induced network-drop reconnect, log rotation.
 
-### 6) HIGH-risk event -> incident + incident_event (PASS)
+### 6) HIGH-risk payload -> incident + incident_event (PASS, fault injection)
 Date: 2026-12-05 (UTC)
+- **This is fault injection, not observed-attack detection.** The SBC was told to send `authorizationResult=denied`, `command=unlock`, `payloadSizeBytes=5000`; the rules then evaluated those declared facts. It proves R3/R4 evaluation and `incident`/`incident_event` persistence, not that a real unauthorized or oversized action was observed.
 - Real PT SBC event (the only change was the SBC PoC payload): `eventType=DOOR_OPEN` (maps to `OTHER`), `severity=high`, `metadata={"authorizationResult":"denied","command":"unlock","payloadSizeBytes":5000}`.
 - M4 fired R3 (unauthorized command) + R4 (abnormal payload) = 70 points -> `HIGH`.
 - EC2 log: `{"status":"stored","eventId":"bd91fd69-c41b-4e80-b20a-104928f33f62","incidentId":"2d572e21-a3e2-4d50-8f3b-ebc80299b692","score":70,"level":"high"}`.
@@ -87,7 +88,7 @@ Date: 2026-12-05 (UTC)
 | Pi bridge auto-reconnect + systemd | PASS |
 | EC2 consumer auto-reconnect + systemd | PASS |
 | Persistence after `systemctl restart` | PASS |
-| HIGH-risk event -> `incident` + `incident_event` | PASS (incident `2d572e21-...`) |
+| HIGH-risk injected payload -> `incident` + `incident_event` | PASS (fault injection; incident `2d572e21-...`) |
 | Full host reboot | NOT TESTED |
 | RDS write/read | PASS |
 | Full PT->Pi->AWS->EC2->RDS | PASS (eventId `45f17d2a-c43c-4f64-8403-24a5dd381721`) |

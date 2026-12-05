@@ -16,7 +16,7 @@ CloudGuard-IoT (feature/m4-completion). Goal: Packet Tracer -> Raspberry Pi -> A
 ## Status
 - Full PT->Pi->AWS->EC2->RDS chain is **proven end-to-end** with a real Packet Tracer event (no simulated publish).
 - Pi bridge and EC2 consumer run as systemd services (`enabled` + `active`, `Restart=always`) with MQTT auto-reconnect; persistence proven by restart + real-event tests (`13-Testing-and-Results.md`).
-- Both risk paths were proven with real PT events: `DOOR_OPEN` scored 0/LOW (no incident) and an enriched `DOOR_OPEN` scored 70/HIGH, creating `incident` `2d572e21-...` + `incident_event`.
+- Both risk paths were exercised with real PT events: `DOOR_OPEN` scored 0/LOW (no incident), and an injected `DOOR_OPEN` scored 70/HIGH, creating `incident` `2d572e21-...` + `incident_event`. The HIGH case is fault injection (the SBC declared the rule-triggering facts); it proves persistence, not detection of an observed attack.
 
 ## Earlier environment notes (historical)
 - Raspberry Pi and EC2 were initially unreachable by SSH from Windows; all remote steps were run by the user on the Pi/EC2 consoles.

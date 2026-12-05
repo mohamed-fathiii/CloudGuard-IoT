@@ -107,3 +107,4 @@
 - EC2 log: `eventId=bd91fd69-c41b-4e80-b20a-104928f33f62`, `incidentId=2d572e21-a3e2-4d50-8f3b-ebc80299b692`, `score=70`, `level=high`.
 - RDS read-back: `incident` `2d572e21-a3e2-4d50-8f3b-ebc80299b692` (`Risk HIGH: DOOR_OPEN on PT-SBC-POC-DOOR`, `HIGH`, `OPEN`, `70`); `incident_event` links it to `bd91fd69-...`.
 - This closes the last unproven DB path; the only untested item left is a full host reboot.
+- Caveat: this is fault injection. The SBC declared `authorizationResult=denied` and `payloadSizeBytes=5000`; the test proves the rule engine and incident persistence, not detection of a real unauthorized/oversized action.
