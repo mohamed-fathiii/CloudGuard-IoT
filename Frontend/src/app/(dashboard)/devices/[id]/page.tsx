@@ -41,6 +41,7 @@ export default function DeviceDetailPage() {
   if (!data?.device) return <div className="page"><Panel><StateBlock kind="empty" title="Device not found" description={`No device with ID ${id} exists in this dataset.`} action={<Link href={fromTopology ? "/devices/topology" : "/devices"} className="btn">{fromTopology ? "Back to topology" : "Back to devices"}</Link>} /></Panel></div>;
 
   const device = data.device;
+  const baseline = device.baseline ?? null;
   const topEvent = [...data.events].sort((a, b) => b.riskScore - a.riskScore)[0];
   const incidentId = data.incidents[0]?.id ?? "INC-UNASSIGNED";
 
@@ -120,15 +121,15 @@ export default function DeviceDetailPage() {
           <Panel>
             <PanelHead title="Observed baseline" subtitle="Sample values used by the prototype rule engine" />
             <div className="panel-body">
-              {device.baseline.messageRate === 0 ? (
+              {!baseline || baseline.messageRate === 0 ? (
                 <p className="muted" style={{ fontSize: 12 }}>No baseline has been observed for this newly registered device.</p>
               ) : (
                 <KeyValue rows={[
-                  { label: "Message rate", value: `${device.baseline.messageRate} / min` },
-                  { label: "Payload size", value: `${device.baseline.payloadSize} bytes` },
-                  { label: "Reconnect rate", value: `${device.baseline.reconnectRate} / window` },
-                  { label: "Observation window", value: device.baseline.observedWindow },
-                  { label: "Allowed topics", value: <div className="topic-list">{device.baseline.allowedTopics.map((t) => <div key={t} className="mono">{t}</div>)}</div> },
+                  { label: "Message rate", value: `${baseline.messageRate} / min` },
+                  { label: "Payload size", value: `${baseline.payloadSize} bytes` },
+                  { label: "Reconnect rate", value: `${baseline.reconnectRate} / window` },
+                  { label: "Observation window", value: baseline.observedWindow },
+                  { label: "Allowed topics", value: <div className="topic-list">{(baseline.allowedTopics ?? []).map((t) => <div key={t} className="mono">{t}</div>)}</div> },
                 ]} />
               )}
             </div>
