@@ -18,7 +18,9 @@
     "db:seed": "node --env-file=.env --import tsx src/db/seed.ts",
     "db:smoke": "node --env-file=.env scripts/smoke.mjs",
     "db:sql": "node --env-file=.env scripts/run-sql.mjs",
-    "db:export": "node --env-file=.env scripts/export-csv.mjs"
+    "db:export": "node --env-file=.env scripts/export-csv.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -35,7 +37,8 @@
     "dotenv": "^16.4.7",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.6"

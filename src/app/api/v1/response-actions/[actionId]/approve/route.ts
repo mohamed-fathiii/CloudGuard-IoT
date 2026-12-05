@@ -1,14 +1,14 @@
+
 /**
  * ================================================================
  *  POST /api/v1/response-actions/{actionId}/approve
  * ================================================================
- *  الموافقة على إجراء → COMPLETED + تسجيل في audit_log.
- *  لو الإجراء ISOLATE_DEVICE → حالة الجهاز المحاكاة تتحول QUARANTINED.
+ *  الموافقة على إجراء في وضع المحاكاة فقط (DRY_RUN).
+ *  يتم تحديث حالة الإجراء إلى COMPLETED وتسجيل العملية في audit_log.
  *
- *  Body: { performedBy: string, mode?: "DRY_RUN" | "EXECUTED", comment?: string }
- *
- *  ملاحظة أمنية: `mode=DRY_RUN` هو الافتراضي. التنفيذ الحقيقي يحتاج
- *  تمرير "EXECUTED" صريح، وبيتسجل في الوصف والـ audit.
+ *  ملاحظة أمنية:
+ *  EXECUTED mode غير مدعوم حاليًا في نسخة MVP.
+ *  جميع عمليات الموافقة تتم في وضع DRY_RUN فقط.
  */
 
 import type { NextRequest } from "next/server";
@@ -25,17 +25,30 @@ export const POST = withErrorHandling(
     const { actionId } = await ctx.params;
 
     const idOk = z.string().uuid().safeParse(actionId);
-    if (!idOk.success) return fail("VALIDATION_ERROR", "actionId لازم يكون UUID صالح");
+    if (!idOk.success) {
+      return fail("VALIDATION_ERROR", "actionId لازم يكون UUID صالح");
+    }
 
-    const body = await req.json().catch(() => ({}) as Record<string, unknown>);
+    const body = await req.json().catch(() => ({}));
     const parsed = approveActionSchema.safeParse(body);
-    if (!parsed.success) return validationFail(parsed.error.flatten());
+
+    if (!parsed.success) {
+      return validationFail(parsed.error.flatten());
+    }
+
+    // MVP safety: only simulated execution is supported.
+    if (parsed.data.mode !== "DRY_RUN") {
+  return fail(
+    "VALIDATION_ERROR",
+    "EXECUTED mode is disabled. Only DRY_RUN is supported in the MVP."
+  );
+}
 
     try {
       const updated = await approveAction({
         actionId,
         performedBy: parsed.data.performedBy,
-        mode: parsed.data.mode,
+        mode: "DRY_RUN",
         comment: parsed.data.comment,
       });
 
@@ -45,19 +58,26 @@ export const POST = withErrorHandling(
           incidentId: updated.incidentId,
           actionType: updated.actionType,
           status: updated.status,
-          execution: parsed.data.mode,
+          execution: "DRY_RUN",
           performedBy: updated.performedBy,
           completedAt: updated.completedAt,
           description: updated.description,
         },
-        `تمت الموافقة وتنفيذ الإجراء (${parsed.data.mode}).`,
+        "تمت الموافقة على الإجراء بنجاح في وضع المحاكاة (DRY_RUN)."
       );
     } catch (e) {
-      /* الـ service بيرمي "NOT_FOUND:" أو "CONFLICT:" — نحوّلهم لأكواد العقد */
+      /* تحويل أخطاء الـ Service إلى أكواد استجابة API */
       const msg = e instanceof Error ? e.message : "unknown";
-      if (msg.startsWith("NOT_FOUND:")) return fail("NOT_FOUND", msg.slice(10).trim());
-      if (msg.startsWith("CONFLICT:")) return fail("CONFLICT", msg.slice(9).trim());
+
+      if (msg.startsWith("NOT_FOUND:")) {
+        return fail("NOT_FOUND", msg.slice(10).trim());
+      }
+
+      if (msg.startsWith("CONFLICT:")) {
+        return fail("CONFLICT", msg.slice(9).trim());
+      }
+
       return jsonError(e);
     }
-  },
+  }
 );
