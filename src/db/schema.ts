@@ -1,29 +1,29 @@
 /**
  * ================================================================
- *  CloudGuard IoT — Physical Schema (Drizzle ORM + PostgreSQL 16)
+ *  CloudGuard IoT ΓÇö Physical Schema (Drizzle ORM + PostgreSQL 16)
  * ================================================================
  *
- *  ⚠️ المرجع الحاكم: `Database-Design/Physical-Schema.docx` + `ERD_Dgram.pdf`
- *     اللي الفريق عملهم وموجودين على GitHub.
- *     الملف ده **مرآة أمينة** للتصميم ده — مش اجتهاد شخصي.
+ *  ΓÜá∩╕Å ╪º┘ä┘à╪▒╪¼╪╣ ╪º┘ä╪¡╪º┘â┘à: `Database-Design/Physical-Schema.docx` + `ERD_Dgram.pdf`
+ *     ╪º┘ä┘ä┘è ╪º┘ä┘ü╪▒┘è┘é ╪╣┘à┘ä┘ç┘à ┘ê┘à┘ê╪¼┘ê╪»┘è┘å ╪╣┘ä┘ë GitHub.
+ *     ╪º┘ä┘à┘ä┘ü ╪»┘ç **┘à╪▒╪ó╪⌐ ╪ú┘à┘è┘å╪⌐** ┘ä┘ä╪¬╪╡┘à┘è┘à ╪»┘ç ΓÇö ┘à╪┤ ╪º╪¼╪¬┘ç╪º╪» ╪┤╪«╪╡┘è.
  *
- *  8 جداول · 86 عمود · مفردات مسيطر عليها (UPPER_SNAKE_CASE)
+ *  8 ╪¼╪»╪º┘ê┘ä ┬╖ 86 ╪╣┘à┘ê╪» ┬╖ ┘à┘ü╪▒╪»╪º╪¬ ┘à╪│┘è╪╖╪▒ ╪╣┘ä┘è┘ç╪º (UPPER_SNAKE_CASE)
  *
- *  الاختلافات الجوهرية عن أي schema سابق:
- *   - الأسماء **مفردة**: device / security_event / audit_log (مش devices...)
- *   - PKs كلها `uuid` بـ `gen_random_uuid()` (مش text prefixed)
- *   - `security_event` مالهاش device_id إجباري: source_type بيحدد
- *     (IOT_DEVICE → device_id، CLOUD_RESOURCE → resource_id، SYSTEM → الاتنين NULL)
- *     وده محمي بـ CHECK constraint اسمه ck_security_event_source_link
- *   - `incident_event` جدول ربط M:N بين incident و security_event
- *   - `risk_assessment` مش unique على event_id (الـ ERD مفيهوش UK)
- *     لأن النظام قد يعيد التقييم بموديل أحدث
- *   - مفيش جدول users في النطاق (assigned_to / performed_by / actor_id نصوص)
- *     → ده قرار موثّق في Data-Dictionary بعنوان "no User FK in this scope"
+ *  ╪º┘ä╪º╪«╪¬┘ä╪º┘ü╪º╪¬ ╪º┘ä╪¼┘ê┘ç╪▒┘è╪⌐ ╪╣┘å ╪ú┘è schema ╪│╪º╪¿┘é:
+ *   - ╪º┘ä╪ú╪│┘à╪º╪í **┘à┘ü╪▒╪»╪⌐**: device / security_event / audit_log (┘à╪┤ devices...)
+ *   - PKs ┘â┘ä┘ç╪º `uuid` ╪¿┘Ç `gen_random_uuid()` (┘à╪┤ text prefixed)
+ *   - `security_event` ┘à╪º┘ä┘ç╪º╪┤ device_id ╪Ñ╪¼╪¿╪º╪▒┘è: source_type ╪¿┘è╪¡╪»╪»
+ *     (IOT_DEVICE ΓåÆ device_id╪î CLOUD_RESOURCE ΓåÆ resource_id╪î SYSTEM ΓåÆ ╪º┘ä╪º╪¬┘å┘è┘å NULL)
+ *     ┘ê╪»┘ç ┘à╪¡┘à┘è ╪¿┘Ç CHECK constraint ╪º╪│┘à┘ç ck_security_event_source_link
+ *   - `incident_event` ╪¼╪»┘ê┘ä ╪▒╪¿╪╖ M:N ╪¿┘è┘å incident ┘ê security_event
+ *   - `risk_assessment` ┘à╪┤ unique ╪╣┘ä┘ë event_id (╪º┘ä┘Ç ERD ┘à┘ü┘è┘ç┘ê╪┤ UK)
+ *     ┘ä╪ú┘å ╪º┘ä┘å╪╕╪º┘à ┘é╪» ┘è╪╣┘è╪» ╪º┘ä╪¬┘é┘è┘è┘à ╪¿┘à┘ê╪»┘è┘ä ╪ú╪¡╪»╪½
+ *   - ┘à┘ü┘è╪┤ ╪¼╪»┘ê┘ä users ┘ü┘è ╪º┘ä┘å╪╖╪º┘é (assigned_to / performed_by / actor_id ┘å╪╡┘ê╪╡)
+ *     ΓåÆ ╪»┘ç ┘é╪▒╪º╪▒ ┘à┘ê╪½┘æ┘é ┘ü┘è Data-Dictionary ╪¿╪╣┘å┘ê╪º┘å "no User FK in this scope"
  *
- *  ترتيب الـ insert الإجباري:
- *  device → cloud_resource → security_event → risk_assessment
- *         → incident → incident_event → response_action → audit_log
+ *  ╪¬╪▒╪¬┘è╪¿ ╪º┘ä┘Ç insert ╪º┘ä╪Ñ╪¼╪¿╪º╪▒┘è:
+ *  device ΓåÆ cloud_resource ΓåÆ security_event ΓåÆ risk_assessment
+ *         ΓåÆ incident ΓåÆ incident_event ΓåÆ response_action ΓåÆ audit_log
  */
 
 import { relations, sql } from "drizzle-orm";
@@ -47,15 +47,15 @@ import {
 } from "drizzle-orm/pg-core";
 
 /* ================================================================
-   1) المفردات المسيطر عليها (Controlled Vocabularies)
-   نسخة TypeScript مطابقة حرفياً للـ Data-Dictionary — تُستخدم
-   في الـ validators وتُعيد نفس القيم للـ API.
+   1) ╪º┘ä┘à┘ü╪▒╪»╪º╪¬ ╪º┘ä┘à╪│┘è╪╖╪▒ ╪╣┘ä┘è┘ç╪º (Controlled Vocabularies)
+   ┘å╪│╪«╪⌐ TypeScript ┘à╪╖╪º╪¿┘é╪⌐ ╪¡╪▒┘ü┘è╪º┘ï ┘ä┘ä┘Ç Data-Dictionary ΓÇö ╪¬┘Å╪│╪¬╪«╪»┘à
+   ┘ü┘è ╪º┘ä┘Ç validators ┘ê╪¬┘Å╪╣┘è╪» ┘å┘ü╪│ ╪º┘ä┘é┘è┘à ┘ä┘ä┘Ç API.
    ================================================================ */
 
 export const SEVERITY_VALUES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 export type Severity = (typeof SEVERITY_VALUES)[number];
 
-/** حدود الـ risk_level الرسمية من الـ Physical Schema (ليست 0-29/30-59) */
+/** ╪¡╪»┘ê╪» ╪º┘ä┘Ç risk_level ╪º┘ä╪▒╪│┘à┘è╪⌐ ┘à┘å ╪º┘ä┘Ç Physical Schema (┘ä┘è╪│╪¬ 0-29/30-59) */
 export const RISK_BANDS: ReadonlyArray<{ level: Severity; min: number; max: number }> = [
   { level: "LOW", min: 0, max: 24 },
   { level: "MEDIUM", min: 25, max: 49 },
@@ -91,7 +91,7 @@ export type ResponseStatus = (typeof RESPONSE_STATUS_VALUES)[number];
 export type ActionTypeValue = (typeof ACTION_TYPE_VALUES)[number];
 
 /* ================================================================
-   Helper: SQL array للـ CHECK constraints
+   Helper: SQL array ┘ä┘ä┘Ç CHECK constraints
    ================================================================ */
 const inList = (values: readonly string[]) =>
   sql.raw(`(${values.map((v) => `'${v}'`).join(", ")})`);
@@ -121,7 +121,11 @@ export const device = pgTable(
   (t) => [
     uniqueIndex("uq_device_device_name").on(t.deviceName),
     uniqueIndex("uq_device_mac_address").on(t.macAddress),
-    check("ck_device_type", sql`${t.deviceType} IN ${inList(DEVICE_TYPE_VALUES)}`),
+    /* custom device types: the UI lets users register a new type, so the
+       CHECK accepts any UPPER_SNAKE_CASE while the six official values
+       keep working. drizzle/0002_custom_device_types.sql applies the
+       same change to the live database. */
+    check("ck_device_type", sql`${t.deviceType} ~ '^[A-Z][A-Z0-9_]{1,29}$'`),
     check("ck_device_status", sql`${t.status} IN ${inList(DEVICE_STATUS_VALUES)}`),
     check("ck_device_environment", sql`${t.environment} IN ${inList(ENVIRONMENT_VALUES)}`),
     index("idx_device_status").on(t.status),
@@ -194,7 +198,7 @@ export const securityEvent = pgTable(
     check("ck_security_event_source_type", sql`${t.sourceType} IN ${inList(SOURCE_TYPE_VALUES)}`),
     check("ck_security_event_type", sql`${t.eventType} IN ${inList(EVENT_TYPE_VALUES)}`),
     check("ck_security_event_severity", sql`${t.severity} IN ${inList(SEVERITY_VALUES)}`),
-    /* القاعدة المركزية: الـ source_type بيحدد أنهي FK يمتلئ */
+    /* ╪º┘ä┘é╪º╪╣╪»╪⌐ ╪º┘ä┘à╪▒┘â╪▓┘è╪⌐: ╪º┘ä┘Ç source_type ╪¿┘è╪¡╪»╪» ╪ú┘å┘ç┘è FK ┘è┘à╪¬┘ä╪ª */
     check(
       "ck_security_event_source_link",
       sql`(
@@ -238,7 +242,7 @@ export const riskAssessment = pgTable(
       sql`${t.confidenceScore} IS NULL OR ${t.confidenceScore} BETWEEN 0 AND 100`,
     ),
     check("ck_risk_assessment_level", sql`${t.riskLevel} IN ${inList(SEVERITY_VALUES)}`),
-    /* الـ risk_level لازم يطابق الـ risk_score — نفس الحدود اللي في الـ Physical Schema */
+    /* ╪º┘ä┘Ç risk_level ┘ä╪º╪▓┘à ┘è╪╖╪º╪¿┘é ╪º┘ä┘Ç risk_score ΓÇö ┘å┘ü╪│ ╪º┘ä╪¡╪»┘ê╪» ╪º┘ä┘ä┘è ┘ü┘è ╪º┘ä┘Ç Physical Schema */
     check(
       "ck_risk_assessment_level_matches_score",
       sql`(
@@ -278,7 +282,7 @@ export const incident = pgTable(
     check("ck_incident_status", sql`${t.status} IN ${inList(INCIDENT_STATUS_VALUES)}`),
     check("ck_incident_risk_score", sql`${t.riskScore} BETWEEN 0 AND 100`),
     check("ck_incident_closed_at_valid", sql`${t.closedAt} IS NULL OR ${t.closedAt} >= ${t.openedAt}`),
-    /* حالة مغلقة ⟺ closed_at موجود */
+    /* ╪¡╪º┘ä╪⌐ ┘à╪║┘ä┘é╪⌐ Γƒ║ closed_at ┘à┘ê╪¼┘ê╪» */
     check(
       "ck_incident_closure_consistency",
       sql`(
@@ -294,7 +298,7 @@ export const incident = pgTable(
 );
 
 /* ================================================================
-   6) incident_event  (M:N بين incident و security_event)
+   6) incident_event  (M:N ╪¿┘è┘å incident ┘ê security_event)
    ================================================================ */
 export const incidentEvent = pgTable(
   "incident_event",
@@ -358,7 +362,7 @@ export const auditLog = pgTable(
     actorType: varchar("actor_type", { length: 20 }).notNull(),
     actorId: varchar("actor_id", { length: 100 }).notNull(),
     action: varchar("action", { length: 100 }).notNull(),
-    /* polymorphic — مقصود بدون FK للحفاظ على التاريخ */
+    /* polymorphic ΓÇö ┘à┘é╪╡┘ê╪» ╪¿╪»┘ê┘å FK ┘ä┘ä╪¡┘ü╪º╪╕ ╪╣┘ä┘ë ╪º┘ä╪¬╪º╪▒┘è╪« */
     entityType: varchar("entity_type", { length: 50 }),
     entityId: uuid("entity_id"),
     details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
@@ -379,8 +383,58 @@ export const auditLog = pgTable(
 );
 
 /* ================================================================
-   Relations — للاستعلامات المتداخلة db.query.*
+   Relations ΓÇö ┘ä┘ä╪º╪│╪¬╪╣┘ä╪º┘à╪º╪¬ ╪º┘ä┘à╪¬╪»╪º╪«┘ä╪⌐ db.query.*
    ================================================================ */
+/* ================================================================
+   9) app_user  --  application user accounts (M2 addition)
+   ================================================================
+   NOTE: the official ERD says "no User FK in this scope" -- the
+   assigned_to / performed_by / actor_id columns are free text.
+
+   Tables 9 and 10 live OUTSIDE the ERD scope because the frontend
+   needs /users and /settings pages. No FK from the eight core
+   tables points at them, so adding them breaks nothing.
+
+   Migration: drizzle/0001_app_user_app_setting.sql
+   ================================================================ */
+
+export const ROLE_VALUES = ["ADMINISTRATOR", "SECURITY_ANALYST", "VIEWER"] as const;
+
+export const appUser = pgTable(
+  "app_user",
+  {
+    userId: uuid("user_id").primaryKey().defaultRandom(),
+    name: varchar("name", { length: 100 }).notNull(),
+    email: varchar("email", { length: 150 }).notNull(),
+    role: varchar("role", { length: 20 }).notNull().default("VIEWER"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_app_user_email").on(t.email),
+    check("ck_app_user_role", sql`${t.role} IN ${inList(ROLE_VALUES)}`),
+    index("idx_app_user_role").on(t.role),
+    index("idx_app_user_active").on(t.active),
+  ],
+);
+
+/* ================================================================
+   10) app_setting  --  system settings (single row, singleton)
+   ================================================================ */
+
+export const appSetting = pgTable(
+  "app_setting",
+  {
+    settingKey: varchar("setting_key", { length: 40 }).primaryKey().default("default"),
+    config: jsonb("config").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: varchar("updated_by", { length: 150 }),
+  },
+  (t) => [
+    check("ck_app_setting_singleton", sql`${t.settingKey} = 'default'`),
+  ],
+);
 export const deviceRelations = relations(device, ({ many }) => ({
   securityEvents: many(securityEvent),
 }));
@@ -449,5 +503,5 @@ export type NewResponseAction = typeof responseAction.$inferInsert;
 export type AuditLog = typeof auditLog.$inferSelect;
 export type NewAuditLog = typeof auditLog.$inferInsert;
 
-/* للـ API layer */
+/* ┘ä┘ä┘Ç API layer */
 export { type AnyPgColumn };

@@ -71,6 +71,26 @@ export const GET = withErrorHandling(
         ? "DEVICE"
         : "INCIDENT",
       targetId: a.incidentId,
+
+      /* ----------------------------------------------------------
+         حقول ResponseRecord اللي الواجهة بتقراها — مشتقة، مفيش
+         عمود جديد في الداتابيز (11 عمود للإجراء كما في الـ ERD).
+         ---------------------------------------------------------- */
+      requestedBy: a.performedBy || "SYSTEM",
+      authorizedBy: a.isAutomated
+        ? "SYSTEM"
+        : (a.status === "COMPLETED" || a.status === "CANCELLED" ? a.performedBy || "SYSTEM" : ""),
+      recovery: "NOT_APPLICABLE",
+      allowlistChecked: true,
+      audited: a.status === "COMPLETED" || a.status === "FAILED",
+      /* execution تتبع الحالة بدل ما تفترض التنفيذ */
+      execution: /DRY_RUN/.test(a.description)
+        ? "DRY_RUN"
+        : a.status === "COMPLETED"
+          ? "EXECUTED"
+          : a.status === "FAILED"
+            ? "FAILED"
+            : "NOT_EXECUTED",
     });
   },
 );

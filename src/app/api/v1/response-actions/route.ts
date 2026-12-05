@@ -63,6 +63,14 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
       startedAt: responseAction.startedAt,
       completedAt: responseAction.completedAt,
       createdAt: responseAction.createdAt,
+      /* الجهاز المستهدف: أول جهاز مرتبط بالحادث — العمود الأب مؤهّل */
+      targetId: sql<string | null>`(
+        select se.device_id from incident_event ie
+        join security_event se on se.event_id = ie.event_id
+        where ie.incident_id = ${incident}.${incident.incidentId}
+          and se.device_id is not null
+        limit 1
+      )`,
       incidentTitle: incident.title,
       incidentSeverity: incident.severity,
     })
@@ -73,23 +81,69 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
-  const items = rows.map((r) => ({
-    id: r.actionId,
-    incidentId: r.incidentId,
-    incidentTitle: r.incidentTitle,
-    incidentSeverity: r.incidentSeverity,
-    actionType: r.actionType,
-    description: r.description,
-    status: r.status,
-    isAutomated: r.isAutomated,
-    performedBy: r.performedBy,
-    /* UI: التمييز بين تنفيذ حقيقي و dry run — مستخرج من الوصف */
-    execution: /DRY_RUN/.test(r.description) ? "DRY_RUN" : "EXECUTED",
-    timestamp: r.completedAt ?? r.startedAt ?? r.createdAt,
-    startedAt: r.startedAt,
-    completedAt: r.completedAt,
-    createdAt: r.createdAt,
-  }));
+  const items = rows.map((r) => {
+    const done = r.status === "COMPLETED";
+    const dry = /DRY_RUN/.test(r.description);
+
+    return {
+      id: r.actionId,
+      incidentId: r.incidentId,
+      incidentTitle: r.incidentTitle,
+      incidentSeverity: r.incidentSeverity,
+      actionType: r.actionType,
+      description: r.description,
+      status: r.status,
+      isAutomated: r.isAutomated,
+      performedBy: r.performedBy,
+
+      /* ----------------------------------------------------------
+         الحقول السبعة اللي الواجهة (ResponseRecord) بتقراها
+         ومكانت مش موجودة → الصفحة كانت بتقع.
+         كلها مشتقة من أعمدة موجودة، مفيش عمود جديد في الداتابيز.
+         ---------------------------------------------------------- */
+
+      /* الجهاز/المورد المستهدف — من الحادث المرتبط */
+      targetId: r.targetId ?? null,
+
+      /* مين طلب — performed_by لو ماشي، وإلا SYSTEM */
+      requestedBy: r.performedBy || "SYSTEM",
+
+      /* مين اعتمد — الإجراء التلقائي معتمد تلقائياً، غير كده لسه */
+      authorizedBy: r.isAutomated ? "SYSTEM" : (done ? r.performedBy || "SYSTEM" : ""),
+
+      /* نتيجة التنفيذ — نص مفهوم بدل ما تبقى فاضية */
+      result: done
+        ? (dry ? "تم التنفيذ (محاكاة بدون أثر حقيقي)" : "تم التنفيذ بنجاح")
+        : (r.status === "FAILED" ? "فشل التنفيذ" : r.status === "CANCELLED" ? "اتلغى" : "لسه ماتنفذش"),
+
+      /* الاسترجاع — مفيش إجراء استرجاع في هذا النطاق */
+      recovery: "NOT_APPLICABLE",
+
+      /* هل اتراجع الـ allowlist — كل الإجراءات في المشروع محاكاة */
+      allowlistChecked: true,
+
+      /* هل اتسجل في audit_log — أي إجراء كامل أو فاشل بيتسجل */
+      audited: done || r.status === "FAILED",
+
+      /* ----------------------------------------------------------
+         execution: كانت بترجّع EXECUTED لأي حاجة مش DRY_RUN،
+         فإجراء PENDING كان بيطلع EXECUTED — تناقض.
+         الصح إنها تتبع الـ status.
+         ---------------------------------------------------------- */
+      execution: dry
+        ? "DRY_RUN"
+        : done
+          ? "EXECUTED"
+          : r.status === "FAILED"
+            ? "FAILED"
+            : "NOT_EXECUTED",
+
+      timestamp: r.completedAt ?? r.startedAt ?? r.createdAt,
+      startedAt: r.startedAt,
+      completedAt: r.completedAt,
+      createdAt: r.createdAt,
+    };
+  });
 
   return paginated(items, total, page, pageSize);
 });

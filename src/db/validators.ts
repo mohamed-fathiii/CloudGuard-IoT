@@ -11,7 +11,6 @@
 import { z } from "zod";
 import {
   SEVERITY_VALUES,
-  DEVICE_TYPE_VALUES,
   DEVICE_STATUS_VALUES,
   ENVIRONMENT_VALUES,
   CLOUD_RESOURCE_TYPE_VALUES,
@@ -42,7 +41,20 @@ export const zPagination = z.object({
    ================================================================ */
 export const insertDeviceSchema = z.object({
   deviceName: z.string().trim().min(1, "اسم الجهاز مطلوب").max(100),
-  deviceType: z.enum(DEVICE_TYPE_VALUES),
+  /* أنواع الأجهزة: الستة المعتمدة + أي نوع مخصص يكتبه المستخدم.
+     الواجهة بتسمح بإضافة نوع جديد، فبنطبّع القيمة بدل ما نرفضها:
+       "lamp" -> LAMP     "smart meter" -> SMART_METER
+     وأي قيمة مش قابلة للتحويل بترجع OTHER بدل 422.
+     الـ CHECK في الداتابيز متوسّع بنفس المنطق (drizzle/0002). */
+  deviceType: z
+    .string()
+    .trim()
+    .max(30)
+    .transform((v) =>
+      v.toUpperCase().replace(/[\s-]+/g, "_").replace(/[^A-Z0-9_]/g, ""),
+    )
+    .pipe(z.string().regex(/^[A-Z][A-Z0-9_]{1,29}$/))
+    .catch("OTHER"),
   manufacturer: z.string().max(100).optional(),
   model: z.string().max(100).optional(),
   ipAddress: z.ipv4().optional(),
