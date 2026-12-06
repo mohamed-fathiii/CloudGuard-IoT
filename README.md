@@ -1,106 +1,271 @@
-CloudGuard IoT
-Intelligent IoT Security Monitoring & Incident Response
 
-CloudGuard IoT is a cloud-oriented IoT security monitoring project designed to collect device telemetry, identify suspicious activity, assess risk, and help a security team investigate and respond to incidents through a centralized dashboard.
+# 🛡️ CloudGuard IoT
+### Intelligent IoT Security Monitoring & Incident Response
+
 <p align="center">
-  <a href="https://cloudguard.coreitgroup.org/dashboard"><strong>Open CloudGuard IoT Dashboard</strong></a>
-</p>Project at a glance
-CloudGuard IoT brings together IoT data collection, threat detection, incident management, and security monitoring in one workflow.
+  <strong>Prevent. Detect. Respond. Recover.</strong>
+</p>
 
-Core workflow
+<p align="center">
+  An AWS-based IoT security monitoring platform designed to detect threats, assess risks, manage security incidents, and support controlled incident response.
+</p>
 
-IoT Devices & Sensors → MQTT Gateway → Detection Engine → Risk Assessment → Incident Management → Response Workflow → Security Team Notification
+<p align="center">
+  <a href="https://cloudguard.coreitgroup.org/dashboard">🌐 Live Dashboard</a>
+</p>
 
-The web dashboard provides visibility into devices, events, alerts, incidents, response actions, and audit activity.
-Main capabilities
-- Device monitoring: view registered IoT devices, their status, and related security information.
-- Event monitoring: inspect security events, filter and sort records, and review event details.
-- Threat assessment: organize detection results by severity and risk score.
-- Incident management: review incidents, evidence, timelines, notes, and associated response actions.
-- Response workflow: support approval/rejection and controlled response handling. Device isolation in the project workflow is a simulation and must not be interpreted as automatic real-world device isolation.
-- Audit visibility: review security-related activity and administrative audit records.
-- Role-aware dashboard: Administrator, Security Analyst, and Viewer experiences are represented in the frontend.
-Architecture overview
-Component	Responsibility
-IoT Devices & Sensors	Produce telemetry and device activity
-IoT Gateway / MQTT	Device-to-platform data ingestion
-M4 Detection Engine on Amazon EC2	Threat detection, risk scoring, and event correlation
-Amazon RDS PostgreSQL	Persistent storage for application and security data
-CloudGuard IoT Dashboard	Web interface for monitoring and incident review
-Incident Response	Incident handling and controlled response workflow
-Amazon SES	Email notification channel for security alerts
-Amazon CloudWatch	Monitoring and logs
-AWS IAM	Access and permission management
-Custom Domain + SSL/TLS + HTTPS	Secure web access to the dashboard
+---
 
+## 📌 About The Project
 
-Architecture note: This table describes the project's logical architecture and the AWS components targeted or used by the deployment. It does not claim that every backend integration or AWS workflow is fully connected in the current repository. Confirm service deployment and configuration with the deployment team before treating any component as production-operational.
+**CloudGuard IoT** is an IoT security monitoring platform that helps organizations monitor connected devices, detect suspicious activities, assess security risks, and manage incidents through a centralized dashboard.
 
-Technology stack
-Frontend
-- Next.js 15.5 (App Router)
+The platform combines IoT data collection, threat detection, risk assessment, incident management, and security notifications within a unified cloud-oriented solution.
+
+## 🎯 Project Objectives
+
+- Monitor IoT devices and their security status.
+- Collect and analyze IoT security events.
+- Detect suspicious activities and potential threats.
+- Calculate risk scores and classify threat severity.
+- Manage security incidents through a centralized dashboard.
+- Support controlled incident response workflows.
+- Notify the security team about important incidents.
+- Maintain visibility into security activities and audit records.
+
+## 🏗️ System Architecture
+
+The main logical workflow of CloudGuard IoT:
+
+```text
+IoT Devices & Sensors
+        |
+        v
+   MQTT Gateway
+        |
+        v
+ M4 Detection Engine
+    (Amazon EC2)
+        |
+        v
+ Threat Detection
+  Risk Assessment
+ Event Correlation
+        |
+        v
+ PostgreSQL Database
+   (Amazon RDS)
+        |
+        v
+ Incident Management
+        |
+        v
+  Response Workflow
+        |
+        v
+ Email Notifications
+   (Amazon SES)
+        |
+        v
+   Security Team
+```
+
+The Next.js dashboard provides a centralized interface for monitoring devices, events, incidents, and response actions.
+
+## ☁️ AWS Services & Cloud Components
+
+| Service / Component | Purpose |
+|---|---|
+| Amazon EC2 | Hosting the M4 Detection Engine |
+| Amazon RDS | PostgreSQL database |
+| Amazon SES | Email notifications and security alerts |
+| Amazon CloudWatch | Monitoring and logs |
+| AWS IAM | Identity and access management |
+| MQTT | IoT device communication |
+| Custom Domain | Public dashboard access |
+| SSL/TLS | Secure communication |
+| HTTPS | Encrypted web access |
+
+> **Note:** The architecture describes the project's logical design and deployment components. Actual integration and operational status should be verified against the deployed environment.
+
+## 🚀 Main Features
+
+### 1. IoT Device Monitoring
+- View registered devices.
+- Monitor device status.
+- Review device-related security information.
+- Search and filter devices.
+
+### 2. Threat Detection
+- Analyze incoming security events.
+- Identify suspicious activities.
+- Assign risk scores.
+- Classify events by severity.
+
+### 3. Security Dashboard
+- Security overview and KPI metrics.
+- Event monitoring and filtering.
+- Incident tracking.
+- Device inventory.
+- Response action monitoring.
+- Audit logs.
+
+### 4. Incident Response
+- Create and manage security incidents.
+- Review incident evidence and timelines.
+- Approve or reject response actions.
+- Track response status.
+- Support simulated device isolation.
+
+**Important:** Device isolation in the current MVP workflow is simulation-only. No real-world IoT device isolation or destructive AWS operation is performed.
+
+### 5. Email Notifications
+Amazon SES is included as the project's email notification component for security alerts.
+
+### 6. Secure Access
+The dashboard is accessed through a custom domain with SSL/TLS protection and HTTPS.
+
+## 💻 Technology Stack
+
+### Frontend
+- Next.js 15
 - React 19
-- TypeScript 5.8
-- Tailwind CSS 3.4
-Cloud and platform components
-- Amazon EC2 — M4 Detection Engine
-- Amazon RDS — PostgreSQL
-- Amazon SES — email notifications
-- Amazon CloudWatch — monitoring and logs
-- AWS IAM — access control
-- MQTT — IoT messaging
-- Custom domain, SSL/TLS, and HTTPS for secure dashboard access
-Live dashboard
-The project dashboard is available at:
+- TypeScript
+- Tailwind CSS
 
-https://cloudguard.coreitgroup.org/dashboard
+### Database
+- PostgreSQL
+- Drizzle ORM
 
-The frontend supports a demo-data mode. When demo fixtures are enabled, the interface displays a DEMO DATA indicator. Demo records and simulated actions should not be treated as live device telemetry or production response execution.
-Repository structure
-Directory	Purpose
-01-System-Analysis/	System analysis and requirements
-API-and-Testing/	API and testing documentation
-Architecture-and-Deployment/	Architecture and deployment materials
-Database-Design/	Database design materials
-Frontend/	Next.js dashboard application
-System-Behavior/	System behavior and workflow documentation
-UI_UX/	UI/UX design reference materials
+### Cloud & Security
+- Amazon EC2
+- Amazon RDS
+- Amazon SES
+- Amazon CloudWatch
+- AWS IAM
+- MQTT
+- SSL/TLS
+- HTTPS
 
+## 🌐 Live Application
 
-The frontend has a detailed guide in [README.md](Frontend/README.md), including routes, local setup, demo accounts, integration notes, and QA status.
-Run the frontend locally
-Requirements: Node.js 20+ and npm.
-cd Frontend
+Access the CloudGuard IoT dashboard:
+
+**https://cloudguard.coreitgroup.org/dashboard**
+
+The frontend supports demo mode with sample data. When demo fixtures are enabled, the interface displays a `DEMO DATA` indicator. Sample records should not be interpreted as live IoT telemetry.
+
+## 📂 Repository Structure
+
+```text
+CloudGuard-IoT/
+│
+├── 01-System-Analysis/
+│
+├── API-and-Testing/
+│
+├── Architecture-and-Deployment/
+│
+├── Database-Design/
+│
+├── Frontend/
+│
+├── System-Behavior/
+│
+├── UI_UX/
+│
+└── README.md
+```
+
+For frontend-specific setup, routes, demo access, and integration details, see:
+
+[`Frontend/README.md`](Frontend/README.md)
+
+## ⚙️ Run Locally
+
+### Requirements
+- Node.js 20+
+- npm
+
+### Installation
+
+```bash
+git clone https://github.com/mohamed-fathiii/CloudGuard-IoT.git
+
+cd CloudGuard-IoT/Frontend
+
 npm install
+```
+
+### Start Development Server
+
+```bash
 npm run dev
-Open http://localhost:3100.
+```
 
-Available scripts:
-npm run dev        # Start the development server
-npm run typecheck  # Run TypeScript checks
-npm run build      # Create a production build
-npm start          # Start the production server
-For environment configuration and integration options, see [README.md](Frontend/README.md) and [.env.example](Frontend/.env.example).
-Demo access
-The frontend README documents seeded demo accounts for local demonstration. These are frontend demo credentials only; they are not production accounts and do not establish server-side authentication.
+Open:
 
-See [Frontend README — Demo sign-in](Frontend/README.md#demo-sign-in) before using the local demo.
-Integration and current limitations
-- The frontend defaults to mock/demo data unless configured to use a backend API.
-- The API routes and payload contracts documented by the frontend are marked as proposed and require confirmation with the backend team.
-- Authentication and server-side role-based access control must be enforced by the backend; frontend role-based UI visibility alone is not a security boundary.
-- Some response and audit behavior in demo mode is in-memory only.
-- Network discovery in demo mode uses simulated records and does not scan a real network.
-- Incident response actions that affect devices are simulation-only in the current documented workflow.
-- Production readiness requires end-to-end integration, security review, and verification of the actual AWS deployment.
-For detailed handover and QA notes, consult [README.md](Frontend/README.md).
-Security
-- Do not commit .env files, passwords, API keys, database credentials, AWS access keys, certificates, or private keys.
-- Use environment variables for configuration and keep real secrets in an approved secrets manager.
+```text
+http://localhost:3100
+```
+
+### Available Commands
+
+```bash
+npm run dev
+npm run typecheck
+npm run build
+npm start
+```
+
+## 🔐 Security Considerations
+
+- Keep AWS credentials and database secrets outside source control.
+- Never commit `.env` files or private keys.
 - Apply least-privilege IAM permissions.
-- Enforce authentication and authorization on the server side.
-- Use HTTPS for deployed dashboard access.
-- Keep simulated response actions clearly separated from real device-control operations.
-Project status
-CloudGuard IoT is a collaborative project with separate work areas for system analysis, architecture, database design, frontend, APIs, and testing. Individual modules may be developed on separate branches; check the relevant branch and pull request before assuming a module has been merged into main.
-CloudGuard IoT — Prevent. Detect. Respond. Recover.# Cloud
+- Enforce authentication and authorization on the backend.
+- Use HTTPS for secure dashboard communication.
+- Keep simulated response actions separate from real device-control operations.
+
+## 🧪 Testing & Quality
+
+The project includes testing and validation activities across its modules.
+
+The M5 Incident Response implementation includes:
+- Automated tests using Vitest.
+- Incident lifecycle tests.
+- Response approval and rejection tests.
+- Simulated response workflow tests.
+- TypeScript type checking.
+- Next.js production build validation.
+
+## ⚠️ Current Limitations
+
+- Some frontend functionality can operate using demo fixtures.
+- Backend API contracts require confirmation during integration.
+- Authentication and server-side RBAC require backend enforcement.
+- Some demo response and audit behavior is maintained in memory.
+- Device isolation is simulation-only.
+- Full production readiness requires end-to-end integration and security validation.
+
+## 👥 Project Team
+
+CloudGuard IoT is developed collaboratively by a team working across:
+
+- System Analysis
+- Architecture & Deployment
+- Database Design
+- Frontend Development
+- Backend APIs
+- Testing & Incident Response
+
+## 📜 Project Status
+
+CloudGuard IoT is an ongoing academic cloud and IoT security project. Individual modules are developed and integrated through the project's GitHub repository.
+
+---
+
+<p align="center">
+  <strong>CloudGuard IoT</strong><br/>
+  Prevent. Detect. Respond. Recover.
+</p>
