@@ -11,7 +11,7 @@
 - MQTT connect fails: verify endpoint/port 8883, cert/key/CA paths, clientId policy, clock/time.
 - No events received: verify SBC can reach Pi IP/port; check `/home/khaled/cloudguard-bridge/bridge.log`.
 - `EADDRINUSE 0.0.0.0:8080` after restart: an old process still holds the port. Find it with `ss -ltnp | grep 8080` and `kill <pid>`.
-- PT returns 504/502: bridge v2 retries 3× and recreates the MQTT connection; check `bridge.log` for `reconnect`/`connect_error`. If MQTT stays down, check policy/certs, then `sudo systemctl restart cloudguard-bridge`.
+- PT returns 504/502: bridge retries 3× and recreates the MQTT connection; check `bridge.log` for `reconnect`/`connect_error`. If MQTT stays down, check policy/certs, then `sudo systemctl restart cloudguard-bridge`. A 504 can also mean the SBC HTTP timeout elapsed while the bridge was waiting for MQTT reconnect; confirm whether `publish ok` appears in `bridge.log` and whether the event reached RDS.
 
 ## AWS IoT Core
 - Publish rejected: check policy allows iot:Connect/Publish/Subscribe for client/topic.

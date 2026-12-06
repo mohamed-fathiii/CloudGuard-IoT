@@ -8,7 +8,7 @@
 - SSH from Windows was not used; all Pi steps were run on the Pi console.
 - Deployed and running: `/home/khaled/cloudguard-bridge/bridge.js` (clientId `CloudGuard-PT-Bridge-01`, topic `CloudGuard/test/events`), HTTP `0.0.0.0:8080`.
 - Real PT SBC event published successfully (`publish ok`, eventUid `fbf3f01a...fb965a7`).
-- v2 reconnects MQTT automatically (connect loop + 3 publish attempts) and runs under systemd (`cloudguard-bridge`, `enabled` + `active`).
+- v3 reconnects MQTT automatically and enforces edge facts: measures real body bytes and denies non-allowlisted commands (`lock/unlock/open/close/status`), setting `payloadSizeBytes`/`authorizationResult`/`clientId` before publish (returns 403 to sender, still publishes for M4). Runs under systemd (`cloudguard-bridge`, `enabled` + `active`).
 
 ## Reference implementation delivered (repo)
 - `src/bridge/bridge-core.mjs`: validates payload, normalizes to M4 schema, adds source/bridgeReceivedAt, computes `eventUid` (SHA-256), dedupe cache.

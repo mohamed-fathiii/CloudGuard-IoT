@@ -73,6 +73,17 @@ Date: 2026-12-05 (UTC)
   - `incident`: `2d572e21-a3e2-4d50-8f3b-ebc80299b692`, title `Risk HIGH: DOOR_OPEN on PT-SBC-POC-DOOR`, severity `HIGH`, status `OPEN`, `risk_score=70`.
   - `incident_event`: `(2d572e21-..., bd91fd69-...)`.
 
+### 7) Bridge-enforced malicious command (PASS, real request facts)
+Date: 2026-12-06 (UTC)
+- Bridge v3 (`cloudguard-bridge`) measures the real HTTP body size and enforces a command allowlist (`lock/unlock/open/close/status`). It sets `payloadSizeBytes`, `clientId`, and `authorizationResult` itself (denied for unknown commands), then publishes the event and returns 403 to the sender.
+- PT SBC sent a real `DOOR_OPEN` request carrying `command:"format_flash"` plus ~5KB padding in the body (no declared `authorizationResult`/`payloadSizeBytes`).
+- PT SBC saw `STATUS: 504` because it timed out while the Pi was reconnecting MQTT; the Pi still published the event after reconnect.
+- Pi log: `publish ok ... bytes:5115 command:"format_flash" denied:true eventUid:1b24025d...aad7f`.
+- RDS read-back:
+  - `security_event` `b146a43f-a42e-4205-a756-82460e4816ac`: `metadata.payloadSizeBytes=5115`, `metadata.authorizationResult=denied`, `metadata.command=format_flash`.
+  - `incident` `76cfe257-1a5a-4d83-8840-a3e62e784e8b` (`Risk HIGH: DOOR_OPEN on PT-SBC-POC-DOOR`, `HIGH`, `OPEN`, `risk_score=70`) linked by `incident_event`.
+- This proves R3/R4 fired on facts measured by the bridge from the actual request (not SBC-declared rule fields). The "attack" is a simulated compromised-device command/payload sent through PT.
+
 ## Tests NOT executed (blocked)
 - A full host reboot (only `systemctl restart` was tested).
 
@@ -89,6 +100,7 @@ Date: 2026-12-05 (UTC)
 | EC2 consumer auto-reconnect + systemd | PASS |
 | Persistence after `systemctl restart` | PASS |
 | HIGH-risk injected payload -> `incident` + `incident_event` | PASS (fault injection; incident `2d572e21-...`) |
+| Bridge-enforced malicious command (`bytes=5115`, `denied`) -> `incident` | PASS (real request facts; incident `76cfe257-...`) |
 | Full host reboot | NOT TESTED |
 | RDS write/read | PASS |
 | Full PT->Pi->AWS->EC2->RDS | PASS (eventId `45f17d2a-c43c-4f64-8403-24a5dd381721`) |

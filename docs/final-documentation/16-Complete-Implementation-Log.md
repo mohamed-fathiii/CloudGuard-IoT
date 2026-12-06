@@ -106,5 +106,12 @@
 - M4 fired R3 + R4 -> `score=70`, `level=high`.
 - EC2 log: `eventId=bd91fd69-c41b-4e80-b20a-104928f33f62`, `incidentId=2d572e21-a3e2-4d50-8f3b-ebc80299b692`, `score=70`, `level=high`.
 - RDS read-back: `incident` `2d572e21-a3e2-4d50-8f3b-ebc80299b692` (`Risk HIGH: DOOR_OPEN on PT-SBC-POC-DOOR`, `HIGH`, `OPEN`, `70`); `incident_event` links it to `bd91fd69-...`.
-- This closes the last unproven DB path; the only untested item left is a full host reboot.
 - Caveat: this is fault injection. The SBC declared `authorizationResult=denied` and `payloadSizeBytes=5000`; the test proves the rule engine and incident persistence, not detection of a real unauthorized/oversized action.
+
+## 2026-12-06 - Bridge-enforced malicious command (real request facts)
+
+- Deployed `bridge.js` v3 on Pi (backup kept): measures real HTTP body bytes (`payloadSizeBytes`), enforces command allowlist (`lock/unlock/open/close/status`), sets `authorizationResult`/`clientId` itself, publishes the event, then returns 403 for denied commands.
+- PT SBC sent `DOOR_OPEN` with `command:"format_flash"` and ~5KB body padding. PT reported `STATUS 504` (SBC timeout while bridge was reconnecting MQTT), but the bridge published after reconnect.
+- Pi log: `bytes:5115 command:"format_flash" denied:true` (eventUid `1b24025d...aad7f`).
+- RDS: `security_event` `b146a43f-a42e-4205-a756-82460e4816ac` stored with `bytes=5115, auth=denied, cmd=format_flash`; `incident` `76cfe257-1a5a-4d83-8840-a3e62e784e8b` (HIGH, OPEN, 70) linked by `incident_event`.
+- This is stronger than fault injection (facts measured by bridge), but still a simulated compromised-device request from PT SBC.

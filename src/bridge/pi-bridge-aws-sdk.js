@@ -1,7 +1,8 @@
 /**
- * CloudGuard Pi Bridge v2 (PT SBC -> HTTP -> AWS IoT Core MQTT)
+ * CloudGuard Pi Bridge v3 (PT SBC -> HTTP -> AWS IoT Core MQTT)
  * Deployed at /home/khaled/cloudguard-bridge/bridge.js
  * v2: reconnects MQTT automatically; intended to run under systemd.
+ * v3: measures the real request body and enforces a command allowlist at the edge.
  */
 const fs = require("fs");
 const path = require("path");
@@ -19,6 +20,7 @@ const endpoint = process.env.MQTT_ENDPOINT || "a12el6od96irvl-ats.iot.eu-north-1
 const clientId = process.env.MQTT_CLIENT_ID || "CloudGuard-PT-Bridge-01";
 const topic = process.env.MQTT_TOPIC || "CloudGuard/test/events";
 const port = Number(process.env.BRIDGE_PORT || 8080);
+const ALLOWED_COMMANDS = new Set(["lock", "unlock", "open", "close", "status"]);
 
 const log = (o) => console.log(JSON.stringify({ ts: new Date().toISOString(), ...o }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -142,6 +144,14 @@ async function main() {
       }
       const out = normalize(input);
       if (!out.ok) { res.writeHead(400); return res.end(JSON.stringify({ ok: false, error: out.error })); }
+      const meta = out.event.metadata;
+      meta.payloadSizeBytes = Buffer.byteLength(body, "utf8");
+      meta.sourceIp = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+      meta.clientId = out.event.sourceId;
+      const command = typeof meta.command === "string" ? meta.command.trim() : "";
+      const denied = command.length > 0 && !ALLOWED_COMMANDS.has(command);
+      if (command) meta.authorizationResult = denied ? "denied" : "allowed";
+      out.eventUid = hashEvent(out.event);
       if (!dedupe(out.eventUid)) {
         log({ stage: "dedupe", status: "duplicate", eventUid: out.eventUid, deviceId: out.event.sourceId });
         res.writeHead(200, { "content-type": "application/json" });
@@ -150,9 +160,9 @@ async function main() {
       const payload = JSON.stringify({ eventUid: out.eventUid, ...out.event });
       try {
         await publishEvent(payload);
-        log({ stage: "publish", status: "ok", eventUid: out.eventUid, deviceId: out.event.sourceId, eventType: out.event.eventType, topic });
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true, eventUid: out.eventUid, topic }));
+        log({ stage: "publish", status: "ok", eventUid: out.eventUid, deviceId: out.event.sourceId, eventType: out.event.eventType, bytes: meta.payloadSizeBytes, command: command || null, denied, topic });
+        res.writeHead(denied ? 403 : 200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: !denied, denied, eventUid: out.eventUid, bytes: meta.payloadSizeBytes, topic }));
       } catch (err) {
         log({ stage: "publish", status: "error", eventUid: out.eventUid, message: err.message });
         res.writeHead(502, { "content-type": "application/json" });
