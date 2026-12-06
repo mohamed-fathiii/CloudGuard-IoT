@@ -101,7 +101,7 @@ export default function DashboardPage() {
             <PanelHead title="Device state" subtitle="Canonical status and simulated policy state" />
             <div className="panel-body">
               <div className="dim" style={{ fontSize: 11, marginBottom: 6 }}>Device status</div>
-              <DistributionBars data={summary.deviceStatusDistribution} total={summary.totalDevices} /><br>
+              <DistributionBars data={summary.deviceStatusDistribution} total={summary.totalDevices} /><br />
               <div className="dim" style={{ fontSize: 11, margin: "14px 0 6px" }}>Simulated policy state</div>
               <DistributionBars data={summary.simulationStateDistribution} total={summary.totalDevices} />
             </div>
