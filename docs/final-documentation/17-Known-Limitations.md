@@ -10,4 +10,5 @@
 8. **Attack realism is limited.** The first HIGH proof was fault injection (SBC declared the rule fields). The second (bridge v3) is stronger: the Pi measured `payloadSizeBytes=5115` and set `authorizationResult=denied` for `format_flash` from the real HTTP request, producing `incident` `76cfe257-...`. It is still a simulated compromised-device request sent from PT SBC, not an observed external attacker. R2/R5 sequence rules remain covered by the 112 unit tests, not live PT events.
 9. **Dashboard is local-only.** It reads the local SQLite proof DB; no RDS-backed production dashboard.
 10. **Packet-tracer folder is uncommitted.** Existing project state.
-11. **End-to-end status: PROVEN.** PT->Pi->AWS IoT Core->EC2 M4->RDS proven with a real PT event (`security_event` `45f17d2a-c43c-4f64-8403-24a5dd381721`).
+11. **Pi IP is not fixed.** The Pi address changed during testing (`10.13.233.103` -> `10.130.5.103`); the SBC target and docs must follow the current IP/DHCP lease.
+12. **End-to-end status: PROVEN.** PT->Pi->AWS IoT Core->EC2 M4->RDS proven with a real PT event (`security_event` `45f17d2a-c43c-4f64-8403-24a5dd381721`).

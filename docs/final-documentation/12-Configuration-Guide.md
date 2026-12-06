@@ -5,7 +5,7 @@
 - Region: `eu-north-1`
 - MQTT topic: `CloudGuard/test/events` (test) / `cloudguard/pt/<deviceId>/events` (bridge default)
 - MQTT client IDs: `CloudGuard-PT-Bridge-01` (Pi bridge), `CloudGuard-M4-Consumer-01` (EC2 consumer)
-- Pi: `10.13.233.103` `/home/khaled/cloudguard-bridge`
+- Pi: `10.130.5.103` (current; earlier `10.13.233.103`) `/home/khaled/cloudguard-bridge`
 - EC2: `13.49.223.91` `/home/ec2-user/cloudguard`
 - RDS: `cloudguard-db1.c7uy2kk4edth.eu-north-1.rds.amazonaws.com` db `postgres`
 

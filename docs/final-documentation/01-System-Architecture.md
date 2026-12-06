@@ -26,7 +26,7 @@ DB: postgres)]
 ## Actual (proven end-to-end)
 ```mermaid
 flowchart LR
-  PT[PT SBC cloudguard-poc] -->|HTTP POST| PI[Pi bridge 10.13.233.103:8080]
+  PT[PT SBC cloudguard-poc] -->|HTTP POST| PI[Pi bridge 10.130.5.103:8080]
   PI -->|MQTT TLS 8883 clientId CloudGuard-PT-Bridge-01| IOT[AWS IoT Core eu-north-1]
   IOT -->|subscribe CloudGuard/test/events clientId CloudGuard-M4-Consumer-01| EC2[EC2 M4 consumer]
   EC2 --> M4[M4 DetectionPipeline]

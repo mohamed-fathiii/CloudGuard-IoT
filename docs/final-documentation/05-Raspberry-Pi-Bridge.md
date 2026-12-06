@@ -1,7 +1,7 @@
 # 05 Raspberry Pi Bridge
 
 ## Target (per project)
-- Host: 10.13.233.103, path `/home/khaled/cloudguard-bridge`.
+- Host: `10.130.5.103` (current; earlier `10.13.233.103`), path `/home/khaled/cloudguard-bridge`.
 - Role: receive PT/SBC events, validate/normalize/enrich, dedupe, publish MQTT TLS to AWS IoT Core.
 
 ## Status (proven)
