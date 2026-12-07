@@ -8,8 +8,7 @@ import { Logo } from "@/components/Logo";
 import { Field } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { DEMO_ACCOUNTS, login, toError } from "@/lib/api/services";
-import type { Role } from "@/lib/types";
+import { login, toError } from "@/lib/api/services";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,7 +16,6 @@ export default function LoginPage() {
   const { notify } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("ADMINISTRATOR");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -38,9 +36,9 @@ export default function LoginPage() {
 
     setBusy(true);
     try {
-      await login(email, password, role);
-      signIn(email, role);
-      notify("Demo session started.");
+      const authenticatedSession = await login(email, password);
+      signIn(authenticatedSession);
+      notify("Signed in successfully.");
       router.push("/dashboard");
     } catch (cause) {
       setError(toError(cause).message);
@@ -62,7 +60,7 @@ export default function LoginPage() {
 
         <form className="auth-form" onSubmit={submit} noValidate>
           <h1>Sign in</h1>
-          <p className="lead">Access the CloudGuard IoT console using a seeded demo account.</p>
+          <p className="lead">Sign in with your CloudGuard account to access the security console.</p>
 
           {error && <div className="notice danger" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
 
@@ -77,16 +75,6 @@ export default function LoginPage() {
             </div>
           </Field>
 
-          <div style={{ marginTop: 16 }}>
-            <Field label="Demo role" hint="Server-side RBAC will replace this selection when M1 auth is integrated.">
-              <div className="select-wrap">
-                <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)} aria-label="Demo role">
-                  {DEMO_ACCOUNTS.map((account) => <option key={account.role} value={account.role}>{account.label}</option>)}
-                </select>
-              </div>
-            </Field>
-          </div>
-
           <div className="auth-links">
             <Link href="/forgot-password">Forgot password?</Link>
             <span className="dim">Accounts are provisioned by an administrator.</span>
@@ -96,20 +84,6 @@ export default function LoginPage() {
             {busy ? "Signing in…" : <>Sign in <Icon name="arrowRight" /></>}
           </button>
 
-          <div className="demo-accounts">
-            <div className="demo-accounts-title">SEEDED DEMO ACCOUNTS</div>
-            {DEMO_ACCOUNTS.filter((account) => account.role !== "ADMINISTRATOR").map((account) => (
-              <button key={account.email} type="button" className="demo-account" onClick={() => { setEmail(account.email); setPassword(account.password); setRole(account.role); setError(""); setFieldErrors({}); }}>
-                <span className="mono">{account.email}</span>
-                <span className="dim">{account.label}</span>
-                <Icon name="arrowRight" />
-              </button>
-            ))}
-          </div>
-
-          <div className="auth-note">
-            Demo environment. All console records are synthetic fixtures; risk scores are prototype rule-engine outputs and are not validated probabilities of compromise. No live cloud account is connected.
-          </div>
         </form>
       </div>
 
@@ -133,7 +107,7 @@ export default function LoginPage() {
             </div>
           </div>
         </div>
-        <div className="auth-footer">CLOUDGUARD IOT · FRONTEND HANDOVER BUILD · NO LIVE CLOUD CONNECTION</div>
+        <div className="auth-footer">CLOUDGUARD IOT · SECURE ACCOUNT ACCESS</div>
       </aside>
     </div>
   );

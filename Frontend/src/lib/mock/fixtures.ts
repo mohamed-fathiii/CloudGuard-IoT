@@ -242,7 +242,6 @@ export function makeDemoSession(email: string, role: User["role"]): Session {
   const name = role === "ADMINISTRATOR" ? "Administrator" : role === "SECURITY_ANALYST" ? "Security Analyst" : "Viewer";
   return {
     user: { id: `DEMO-${role.slice(0, 3)}`, name, email, role, active: true, createdAt: new Date().toISOString() },
-    token: `demo.${role.toLowerCase()}.${Date.now()}`,
     expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
   };
 }

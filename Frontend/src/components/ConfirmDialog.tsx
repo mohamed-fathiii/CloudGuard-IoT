@@ -36,7 +36,7 @@ export function SensitiveActionDialog({
   return (
     <Modal
       title={`Confirm ${action === "DRY_RUN" ? "dry run" : action === "REINSTATE_DEVICE" ? "reinstatement" : "isolation"} of ${target}`}
-      subtitle="This action is simulated, reversible where applicable, and written to the audit log."
+      subtitle="This action is recorded in the audit log."
       onClose={onCancel}
       footer={
         <>
@@ -49,10 +49,10 @@ export function SensitiveActionDialog({
     >
       <div className="notice danger">
         {isDryRun
-          ? "Dry run. No device or cloud state will change. The simulated result is recorded in the audit log."
+          ? "Dry run. No device or cloud state will change. The result is recorded in the audit log."
           : action === "ISOLATE_DEVICE"
-            ? "Warning. The device will stop publishing and subscribing until reinstated. Evidence is preserved first."
-            : "Warning. The device policy will be restored. This action is recorded in the audit log."}
+            ? "Warning. If executed, a power-off command will be sent to the device in Packet Tracer (requires the local PT helper)."
+            : "Warning. If executed, a power-on command will be sent to the device in Packet Tracer (requires the local PT helper)."}
       </div>
       <div className="safeguard-row" aria-label="Action safeguards">
         <span><span className="safeguard-mark">✓</span> Allowlist check</span>
@@ -70,14 +70,14 @@ export function SensitiveActionDialog({
           ) : (
             <div className="select-wrap">
               <select className="select" value={execution} onChange={(e) => setExecution(e.target.value as ExecutionType)} aria-label="Execution mode">
-                {allowExecution && <option value="EXECUTED">Executed (simulated state change)</option>}
+                {allowExecution && <option value="EXECUTED">Executed</option>}
                 <option value="DRY_RUN">Dry run (no change made)</option>
               </select>
             </div>
           )}
         </dd>
       </dl>
-      <Field label="Re-enter password" hint="Demo confirmation only. The value is never stored or transmitted.">
+      <Field label="Re-enter password" hint="Confirmation only. The value is never stored or transmitted.">
         <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="off" />
       </Field>
       <Field label={`Type ${target} to confirm`} error={typed && typed.trim() !== target ? "Target does not match." : undefined}>

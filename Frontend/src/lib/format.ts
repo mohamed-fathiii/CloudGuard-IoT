@@ -10,7 +10,7 @@ export function riskLevel(score: number): RiskLevel {
 }
 
 export function levelClass(level: string): string {
-  switch (level.toUpperCase()) {
+  switch ((level ?? "").toUpperCase()) {
     case "CRITICAL": return "critical";
     case "HIGH": return "high";
     case "MEDIUM": return "medium";

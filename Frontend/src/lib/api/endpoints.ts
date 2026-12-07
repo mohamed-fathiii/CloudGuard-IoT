@@ -53,6 +53,8 @@ export const ENDPOINTS = {
   },
   users: {
     list: "/users",
+    detail: (id: string) => `/users/${encodeURIComponent(id)}`,
+    invitation: (id: string) => `/users/${encodeURIComponent(id)}/invitation`,
   },
   settings: {
     get: "/settings",

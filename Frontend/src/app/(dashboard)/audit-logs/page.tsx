@@ -37,7 +37,7 @@ export default function AuditLogsPage() {
     if (!data?.length) { notify("No rows to export.", "error"); return; }
     downloadCsv("cloudguard-audit-demo.csv",
       ["ID", "Created at", "Actor", "Action", "Entity type", "Entity ID", "Outcome", "Details"],
-      data.map((a) => [a.id, formatDate(a.createdAt), a.actorId, a.action, a.entityType, a.entityId, a.outcome, a.details]));
+      data.map((a) => [a.id, formatDate(a.createdAt), a.actorId, a.action, a.entityType, a.entityId, a.outcome, typeof a.details === "string" ? a.details : JSON.stringify(a.details ?? "")]));
     notify("Demo audit log exported as CSV.");
   }
 
@@ -56,7 +56,7 @@ export default function AuditLogsPage() {
       </div>
 
       <div className="notice info" style={{ marginBottom: 16 }}>
-        Audit entries are immutable in the proposed design. This demo adds entries in memory only; the backend will persist them with UPDATE/DELETE revoked for the application role.
+        Audit entries are append-only.
       </div>
 
       <Panel>

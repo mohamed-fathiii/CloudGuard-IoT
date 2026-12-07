@@ -38,7 +38,7 @@ export default function DevicesPage() {
   const [deviceTypes, setDeviceTypes] = useState<string[]>(() => listDeviceTypes());
   const [form, setForm] = useState({
     deviceName: "", deviceType: "SENSOR" as DeviceType, customType: "", ipAddress: "",
-    model: "", environment: "SIMULATION" as Environment, location: "", isSimulated: true,
+    model: "", environment: "PRODUCTION" as Environment, location: "", isSimulated: false,
   });
 
   const { data, loading, error, reload } = useResource(
@@ -53,7 +53,7 @@ export default function DevicesPage() {
   async function runNetworkScan() {
     setScanning(true);
     try {
-      const result = await scanNetwork(session?.user.email ?? "demo");
+      const result = await scanNetwork(session?.user.email ?? "user");
       setLastScan(result);
       if (result.added > 0) {
         // Discovered devices start at risk 0, so surface them instead of leaving
@@ -92,11 +92,11 @@ export default function DevicesPage() {
         environment: form.environment,
         location: form.location.trim(),
         isSimulated: form.isSimulated,
-      }, session?.user.email ?? "demo");
-      notify(`Device ${created.id} registered in the demo inventory.`);
+      }, session?.user.email ?? "user");
+      notify(`Device ${created.id} registered.`);
       setDeviceTypes(listDeviceTypes());
       setOpen(false);
-      setForm({ deviceName: "", deviceType: "SENSOR", customType: "", ipAddress: "", model: "", environment: "SIMULATION", location: "", isSimulated: true });
+      setForm({ deviceName: "", deviceType: "SENSOR", customType: "", ipAddress: "", model: "", environment: "PRODUCTION", location: "", isSimulated: false });
       reload();
     } catch (cause) {
       setFormError(toError(cause).message);
@@ -111,7 +111,7 @@ export default function DevicesPage() {
         <div>
           <div className="eyebrow">ASSET INVENTORY</div>
           <h2>Devices</h2>
-          <p>Search, filter and inspect the registered IoT devices. Scan network discovers devices through the backend and adds them to this inventory and the topology.</p>
+          <p>Search, filter and inspect the registered IoT devices. Scan pulls devices from the Packet Tracer topology and syncs them into this inventory.</p>
         </div>
         <div className="page-actions">
           <Link href="/devices/topology" className="btn">See topology</Link>
@@ -121,7 +121,7 @@ export default function DevicesPage() {
                 className="btn"
                 onClick={runNetworkScan}
                 disabled={scanning}
-                title="Calls POST /api/v1/devices/scan. Demo mode simulates discovery; it does not scan your real network."
+                title="Syncs devices from the Packet Tracer topology into CloudGuard."
               >
                 {scanning ? "Scanning…" : "Scan network"}
               </button>
@@ -166,7 +166,7 @@ export default function DevicesPage() {
         {lastScan && (
           <div className="notice info" role="status" style={{ marginBottom: 12 }}>
             Last scan {formatDate(lastScan.scannedAt)} UTC · {lastScan.found} detected · {lastScan.added} added · {lastScan.skipped} already known.
-            {USE_MOCK ? " Demo mode: simulated discovery, no packets were sent to your network." : ""}
+            {USE_MOCK ? " Simulated discovery (mock mode)." : ""}
           </div>
         )}
 
@@ -182,7 +182,7 @@ export default function DevicesPage() {
       {open && (
         <Modal
           title="Register device"
-          subtitle="Adds a synthetic device to the demo inventory. No cloud API call is made."
+          subtitle="Register a device in the inventory."
           onClose={() => setOpen(false)}
           footer={<>
             <button className="btn" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
@@ -210,7 +210,7 @@ export default function DevicesPage() {
             </Field>
           )}
           <Field label="Model"><input className="input" value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} placeholder="Hardware or simulation profile" /></Field>
-          <Field label="Location"><input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Lab, site or Simulator" /></Field>
+          <Field label="Location"><input className="input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="Lab, site, or location" /></Field>
           <label className="check-row"><input type="checkbox" checked={form.isSimulated} onChange={(e) => setForm({ ...form, isSimulated: e.target.checked })} /> <span>Simulated device</span></label>
         </Modal>
       )}

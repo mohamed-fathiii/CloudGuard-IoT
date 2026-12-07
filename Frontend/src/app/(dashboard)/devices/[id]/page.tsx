@@ -54,10 +54,24 @@ export default function DeviceDetailPage() {
         targetId: device.id,
         actionType: action === "DRY_RUN" ? "DRY_RUN" : action,
         execution,
-        requestedBy: session?.user.email ?? "demo",
-        authorizedBy: session?.user.email ?? "demo",
+        requestedBy: session?.user.email ?? "user",
+        authorizedBy: session?.user.email ?? "user",
       });
-      notify(`${record.id} recorded · ${humanize(record.actionType)} (${humanize(record.execution)}).`);
+      if (execution === "EXECUTED" && (action === "ISOLATE_DEVICE" || action === "REINSTATE_DEVICE")) {
+        const powerAction = action === "ISOLATE_DEVICE" ? "POWER_OFF" : "POWER_ON";
+        const res = await fetch("/api/v1/device-commands", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deviceId: device.id, deviceName: device.deviceName, action: powerAction, requestedBy: session?.user.email ?? "user" }),
+        });
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          throw new Error(`Power command failed: ${t || res.status}`);
+        }
+        notify(`${record.id} recorded · ${humanize(record.actionType)} (${humanize(record.execution)}). Power ${powerAction === "POWER_OFF" ? "off" : "on"} command queued.`);
+      } else {
+        notify(`${record.id} recorded · ${humanize(record.actionType)} (${humanize(record.execution)}).`);
+      }
       setAction(null);
       reload();
     } catch (cause) {

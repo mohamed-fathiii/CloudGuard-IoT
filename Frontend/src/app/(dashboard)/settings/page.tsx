@@ -1,11 +1,23 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Field, KeyValue, Modal, Panel, PanelHead, StateBlock } from "@/components/ui";
+import { SimpleConfirmDialog } from "@/components/ConfirmDialog";
 import { useResource } from "@/hooks/useResource";
 import { useAuth, ROLE_LABELS } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { getDetectionRules, getSettings, inviteUser, listUsers, toError, updateSettings } from "@/lib/api/services";
+import {
+  deactivateUser,
+  getDetectionRules,
+  getSettings,
+  inviteUser,
+  listUsers,
+  resendUserInvitation,
+  toError,
+  updateSettings,
+  updateUser,
+  USE_MOCK,
+} from "@/lib/api/services";
 import { formatDate } from "@/lib/format";
 import type { Role, SystemSettings, User } from "@/lib/types";
 
@@ -19,16 +31,38 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState({ name: session?.user.name ?? "Administrator", email: session?.user.email ?? "admin@example.com" });
   const [notifications, setNotifications] = useState({ critical: true, high: true, incidents: true, responses: false });
   const [allowlist, setAllowlist] = useState("");
-  const [environment, setEnvironment] = useState("SIMULATION");
+  const [environment, setEnvironment] = useState("PRODUCTION");
+
+  useEffect(() => {
+    try {
+      const n = localStorage.getItem("cg.notifications");
+      if (n) setNotifications(JSON.parse(n));
+      const e = localStorage.getItem("cg.environment");
+      if (e) setEnvironment(e);
+    } catch {}
+  }, []);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [invite, setInvite] = useState({ name: "", email: "", role: "VIEWER" as Role });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editDraft, setEditDraft] = useState({ name: "", email: "", role: "VIEWER" as Role });
+  const [editError, setEditError] = useState("");
+  const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null);
+  const [userActionBusy, setUserActionBusy] = useState(false);
 
   const { data, loading, error, reload, setData } = useResource(async () => {
-    const [settings, users, rules] = await Promise.all([getSettings(), listUsers(), getDetectionRules()]);
-    return { settings, users, rules };
+    const [settings, rules] = await Promise.all([getSettings(), getDetectionRules()]);
+    return { settings, rules };
   }, []);
+
+  const {
+    data: users,
+    loading: usersLoading,
+    error: usersError,
+    reload: reloadUsers,
+    setData: setUsers,
+  } = useResource(listUsers, []);
 
   if (!can("changeSettings")) {
     return (
@@ -46,7 +80,7 @@ export default function SettingsPage() {
 
   function patch(next: Partial<SystemSettings>, message: string) {
     setBusy(true);
-    updateSettings(next, session?.user.email ?? "demo")
+    updateSettings(next, session?.user.email ?? "user")
       .then((updated) => { setData({ ...data!, settings: updated }); notify(message); })
       .catch((cause) => notify(toError(cause).message, "error"))
       .finally(() => setBusy(false));
@@ -60,12 +94,107 @@ export default function SettingsPage() {
     }
     setBusy(true); setFormError("");
     try {
-      const created = await inviteUser({ ...invite, name: invite.name.trim() }, session?.user.email ?? "demo");
-      setData({ ...data!, users: [...data!.users, created] });
-      setInviteOpen(false); setInvite({ name: "", email: "", role: "VIEWER" });
-      notify(`Demo invitation recorded for ${created.email}. No email was sent.`);
-    } catch (cause) { setFormError(toError(cause).message); }
-    finally { setBusy(false); }
+      const created = await inviteUser({ ...invite, name: invite.name.trim() }, session?.user.email ?? "user");
+      setUsers((previous) => [...(previous ?? []), { ...created, invitationPending: true }]);
+      setInviteOpen(false);
+      setInvite({ name: "", email: "", role: "VIEWER" });
+      notify(
+        USE_MOCK
+          ? `Demo invitation recorded for ${created.email}. No email was sent.`
+          : `Invitation email sent to ${created.email}.`,
+      );
+    } catch (cause) {
+      const error = toError(cause);
+
+      if (!USE_MOCK && error.status === 503) {
+        setInviteOpen(false);
+        setInvite({ name: "", email: "", role: "VIEWER" });
+        setFormError("");
+
+        try {
+          const refreshedUsers = await listUsers();
+          setUsers(refreshedUsers);
+          notify(
+            "The account was created, but the invitation email could not be sent. Use Resend Invitation from the user list.",
+            "error",
+          );
+        } catch {
+          notify(
+            "The account may have been created, but the user list could not be refreshed. Refresh the page before retrying.",
+            "error",
+          );
+        }
+      } else {
+        setFormError(error.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveUserEdit() {
+    if (!editingUser) return;
+
+    const name = editDraft.name.trim();
+    const email = editDraft.email.trim();
+
+    if (name.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setEditError("Enter a name of at least 3 characters and a valid email address.");
+      return;
+    }
+
+    setUserActionBusy(true);
+    setEditError("");
+
+    try {
+      const updated = await updateUser(
+        editingUser.id,
+        { name, email, role: editDraft.role },
+        session?.user.email ?? "user",
+      );
+      setUsers((previous) => (previous ?? []).map((user) => user.id === updated.id ? updated : user));
+      setEditingUser(null);
+      notify(`User ${updated.email} updated successfully.`);
+    } catch (cause) {
+      setEditError(toError(cause).message);
+    } finally {
+      setUserActionBusy(false);
+    }
+  }
+
+  async function confirmUserDeactivation() {
+    if (!deactivateTarget) return;
+
+    setUserActionBusy(true);
+    try {
+      const updated = await deactivateUser(
+        deactivateTarget.id,
+        session?.user.email ?? "user",
+      );
+      setUsers((previous) => (previous ?? []).map((user) => user.id === updated.id ? updated : user));
+      setDeactivateTarget(null);
+      notify(`Account ${updated.email} deactivated.`);
+    } catch (cause) {
+      notify(toError(cause).message, "error");
+    } finally {
+      setUserActionBusy(false);
+    }
+  }
+
+  async function handleResendInvitation(user: User) {
+    setUserActionBusy(true);
+    try {
+      await resendUserInvitation(user.id, session?.user.email ?? "user");
+      notify(
+        USE_MOCK
+          ? `Demo invitation recorded for ${user.email}. No email was sent.`
+          : `Invitation email sent to ${user.email}.`,
+      );
+    } catch (cause) {
+      notify(toError(cause).message, "error");
+    } finally {
+      setUserActionBusy(false);
+    }
   }
 
   return (
@@ -74,7 +203,7 @@ export default function SettingsPage() {
         <div>
           <div className="eyebrow">SYSTEM CONFIGURATION</div>
           <h2>Settings</h2>
-          <p>Changes in this demo are held in memory only and are labelled as such.</p>
+          <p>Manage console settings, users, and integrations.</p>
         </div>
         <div className="page-actions"><span className="chip plain">ADMINISTRATOR ACCESS</span></div>
       </div>
@@ -95,32 +224,95 @@ export default function SettingsPage() {
                 <Field label="Name"><input className="input" value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} /></Field>
                 <Field label="Email"><input className="input" value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} /></Field>
                 <Field label="Role" hint="Role is managed by M1 authentication and server-side RBAC."><input className="input" value={ROLE_LABELS[session?.user.role ?? "ADMINISTRATOR"]} disabled /></Field>
-                <div><button className="btn btn-primary" onClick={() => notify("Profile details saved in the demo session only.")}>Save profile</button></div>
+                <div><button className="btn btn-primary" disabled={busy} onClick={async () => {
+                  if (!session?.user.id) { notify("No active user session.", "error"); return; }
+                  setBusy(true);
+                  try {
+                    await updateUser(session.user.id, { name: profile.name.trim(), email: profile.email.trim(), role: session.user.role }, session.user.email);
+                    notify("Profile saved.");
+                  } catch (cause) {
+                    notify(toError(cause).message, "error");
+                  } finally { setBusy(false); }
+                }}>Save profile</button></div>
               </>
             )}
 
             {tab === "User Management" && (
               <>
                 <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="toolbar-note">{data.users.length} provisioned accounts · seed accounts from the implementation plan</span>
-                  <button className="btn btn-sm btn-primary" onClick={() => setInviteOpen(true)}>Invite user</button>
+                  <span className="toolbar-note">
+                    {usersLoading ? "Loading accounts…" : `${users?.length ?? 0} user accounts`}
+                  </span>
+                  <div className="row">
+                    <button className="btn btn-sm" onClick={reloadUsers} disabled={usersLoading}>Refresh</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => { setFormError(""); setInviteOpen(true); }}>Invite user</button>
+                  </div>
                 </div>
-                <div className="table-scroll">
-                  <table className="data">
-                    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>State</th><th>Created</th></tr></thead>
-                    <tbody>
-                      {data.users.map((user: User) => (
-                        <tr key={user.id}>
-                          <td className="strong">{user.name}</td>
-                          <td className="mono">{user.email}</td>
-                          <td>{ROLE_LABELS[user.role]}</td>
-                          <td><span className={`chip ${user.active ? "low" : "neutral"}`}>{user.active ? "ACTIVE" : "INACTIVE"}</span></td>
-                          <td className="num">{formatDate(user.createdAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+
+                {usersError && (
+                  <div className="notice danger" role="alert">
+                    Could not load users: {usersError.message}
+                    <button className="btn btn-sm" style={{ marginLeft: 10 }} onClick={reloadUsers}>Try again</button>
+                  </div>
+                )}
+
+                {usersLoading && !users && <StateBlock kind="loading" />}
+
+                {!usersLoading && !usersError && users?.length === 0 && (
+                  <StateBlock kind="empty" title="No users found" description="Invite a user to create the first account." />
+                )}
+
+                {users && users.length > 0 && (
+                  <div className="table-scroll">
+                    <table className="data">
+                      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>State</th><th>Created</th><th>Actions</th></tr></thead>
+                      <tbody>
+                        {users.map((user: User) => (
+                          <tr key={user.id}>
+                            <td className="strong">{user.name}</td>
+                            <td className="mono">{user.email}</td>
+                            <td>{ROLE_LABELS[user.role]}</td>
+                            <td><span className={`chip ${user.active ? "low" : "neutral"}`}>{user.active ? "ACTIVE" : "INACTIVE"}</span></td>
+                            <td className="num">{formatDate(user.createdAt)}</td>
+                            <td>
+                              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                                <button
+                                  className="btn btn-sm"
+                                  disabled={userActionBusy}
+                                  onClick={() => {
+                                    setEditDraft({ name: user.name, email: user.email, role: user.role });
+                                    setEditError("");
+                                    setEditingUser(user);
+                                  }}
+                                >
+                                  Edit
+                                </button>
+                                {user.active && user.invitationPending === true && (
+                                  <button
+                                    className="btn btn-sm"
+                                    disabled={userActionBusy}
+                                    onClick={() => handleResendInvitation(user)}
+                                  >
+                                    Resend invitation
+                                  </button>
+                                )}
+                                {user.active && user.id !== session?.user.id && (
+                                  <button
+                                    className="btn btn-sm btn-danger"
+                                    disabled={userActionBusy}
+                                    onClick={() => setDeactivateTarget(user)}
+                                  >
+                                    Deactivate
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </>
             )}
 
@@ -137,7 +329,7 @@ export default function SettingsPage() {
                     <span><strong style={{ fontWeight: 500 }}>{label}</strong><span className="dim" style={{ display: "block", fontSize: 11 }}>{hint}</span></span>
                   </label>
                 ))}
-                <div><button className="btn btn-primary" onClick={() => notify("Notification preferences saved in the demo session.")}>Save changes</button></div>
+                <div><button className="btn btn-primary" onClick={() => { try { localStorage.setItem("cg.notifications", JSON.stringify(notifications)); notify("Notification preferences saved."); } catch { notify("Could not save preferences.", "error"); } }}>Save changes</button></div>
               </>
             )}
 
@@ -155,7 +347,7 @@ export default function SettingsPage() {
                   </select></div>
                 </Field>
                 <div className="notice info">Automatic isolation at score ≥85 is allowed only for allowlisted simulated targets. Scores 80–84 require approval. No unrestricted automatic isolation is possible.</div>
-                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ correlationWindowMinutes: settings.correlationWindowMinutes, responseMode: settings.responseMode }, "Security policy saved (demo).")}>Save policy</button></div>
+                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ correlationWindowMinutes: settings.correlationWindowMinutes, responseMode: settings.responseMode }, "Security policy saved.")}>Save policy</button></div>
               </>
             )}
 
@@ -169,7 +361,7 @@ export default function SettingsPage() {
                 </Field>
                 <div className="chip-row">{settings.allowedTargets.map((target) => <span className="chip plain" key={target}>{target}</span>)}</div>
                 <div className="notice info">Dry run is available for every action and makes no device or cloud state change.</div>
-                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ cooldownMinutes: settings.cooldownMinutes, allowedTargets: (allowlist || settings.allowedTargets.join(", ")).split(",").map((s) => s.trim()).filter(Boolean) }, "Device policy saved (demo).")}>Save policy</button></div>
+                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ cooldownMinutes: settings.cooldownMinutes, allowedTargets: (allowlist || settings.allowedTargets.join(", ")).split(",").map((s) => s.trim()).filter(Boolean) }, "Device policy saved.")}>Save policy</button></div>
               </>
             )}
 
@@ -179,7 +371,7 @@ export default function SettingsPage() {
                   <input className="input" type="number" min={1} max={3650} value={settings.retentionDays} onChange={(e) => setData({ ...data!, settings: { ...settings, retentionDays: Number(e.target.value) } })} />
                 </Field>
                 <div className="notice info">Audit records are append-only and retained independently of operational events. The backend must not allow UPDATE or DELETE on audit entries from the application role.</div>
-                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ retentionDays: settings.retentionDays }, "Retention policy saved (demo).")}>Save retention</button></div>
+                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ retentionDays: settings.retentionDays }, "Retention policy saved.")}>Save retention</button></div>
               </>
             )}
 
@@ -194,8 +386,8 @@ export default function SettingsPage() {
                 <Field label="Simulator API key" hint="Secrets are configured server-side and must never be stored in this frontend or in fixtures.">
                   <input className="input" value="Configured server-side" disabled />
                 </Field>
-                <div className="notice info">No production AWS resource is connected. Cross-domain events in this demo are generated by the simulator and labelled as such.</div>
-                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ awsIntegration: settings.awsIntegration }, "Integration state saved (demo).")}>Save integration</button></div>
+                <div className="notice info">AWS inventory is connected in read-only mode. Cloud resources are synced from the AWS account.</div>
+                <div><button className="btn btn-primary" disabled={busy} onClick={() => patch({ awsIntegration: settings.awsIntegration }, "Integration state saved.")}>Save integration</button></div>
               </>
             )}
 
@@ -212,7 +404,7 @@ export default function SettingsPage() {
                     {["SIMULATION", "DEVELOPMENT", "TESTING", "STAGING", "PRODUCTION"].map((e) => <option key={e} value={e}>{e}</option>)}
                   </select></div>
                 </Field>
-                <div><button className="btn btn-primary" onClick={() => notify(`Environment selection (${environment}) recorded in the demo session.`)}>Save configuration</button></div>
+                <div><button className="btn btn-primary" onClick={() => { try { localStorage.setItem("cg.environment", environment); notify(`Environment selection (${environment}) saved.`); } catch { notify("Could not save configuration.", "error"); } }}>Save configuration</button></div>
               </>
             )}
           </div>
@@ -220,9 +412,9 @@ export default function SettingsPage() {
       </div>
 
       {inviteOpen && (
-        <Modal title="Invite user" subtitle="Records a demo invitation; no email is sent." onClose={() => setInviteOpen(false)} footer={<>
+        <Modal title="Invite user" subtitle={USE_MOCK ? "Demo mode: no email will be sent." : "An invitation email will be sent to the new user."} onClose={() => setInviteOpen(false)} footer={<>
           <button className="btn" onClick={() => setInviteOpen(false)} disabled={busy}>Cancel</button>
-          <button className="btn btn-primary" onClick={submitInvite} disabled={busy}>{busy ? "Saving…" : "Record invitation"}</button>
+          <button className="btn btn-primary" onClick={submitInvite} disabled={busy}>{busy ? "Sending…" : "Send invitation"}</button>
         </>}>
           {formError && <div className="notice danger" role="alert">{formError}</div>}
           <Field label="Name"><input className="input" value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></Field>
@@ -233,6 +425,50 @@ export default function SettingsPage() {
             </select></div>
           </Field>
         </Modal>
+      )}
+
+      {editingUser && (
+        <Modal
+          title="Edit user"
+          subtitle={`Update account details for ${editingUser.email}.`}
+          onClose={() => { if (!userActionBusy) setEditingUser(null); }}
+          footer={
+            <>
+              <button className="btn" onClick={() => setEditingUser(null)} disabled={userActionBusy}>Cancel</button>
+              <button className="btn btn-primary" onClick={saveUserEdit} disabled={userActionBusy}>
+                {userActionBusy ? "Saving…" : "Save changes"}
+              </button>
+            </>
+          }
+        >
+          {editError && <div className="notice danger" role="alert">{editError}</div>}
+          <Field label="Name">
+            <input className="input" value={editDraft.name} onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })} />
+          </Field>
+          <Field label="Email">
+            <input className="input" type="email" value={editDraft.email} onChange={(e) => setEditDraft({ ...editDraft, email: e.target.value })} />
+          </Field>
+          <Field label="Role">
+            <div className="select-wrap">
+              <select className="select" value={editDraft.role} onChange={(e) => setEditDraft({ ...editDraft, role: e.target.value as Role })}>
+                {(Object.keys(ROLE_LABELS) as Role[]).map((role) => (
+                  <option key={role} value={role}>{ROLE_LABELS[role]}</option>
+                ))}
+              </select>
+            </div>
+          </Field>
+        </Modal>
+      )}
+
+      {deactivateTarget && (
+        <SimpleConfirmDialog
+          title="Deactivate user account"
+          message={`The account for ${deactivateTarget.email} will no longer be able to sign in. Existing audit history will be preserved. This action can be reviewed by an administrator.`}
+          confirmLabel="Deactivate account"
+          onCancel={() => { if (!userActionBusy) setDeactivateTarget(null); }}
+          onConfirm={confirmUserDeactivation}
+          busy={userActionBusy}
+        />
       )}
     </div>
   );

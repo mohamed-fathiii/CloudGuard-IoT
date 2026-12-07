@@ -166,7 +166,7 @@ export function AuditTable({ entries }: { entries: AuditEntry[] }) {
               <td className="strong mono" style={{ fontSize: 11 }}>{entry.action}</td>
               <td><span className="dim mono" style={{ fontSize: 10 }}>{humanize(entry.entityType)}</span><br /><span className="mono" style={{ fontSize: 10 }}>{entry.entityId}</span></td>
               <td><StatusChip status={entry.outcome} /></td>
-              <td className="muted">{entry.details}</td>
+              <td className="muted">{typeof entry.details === "string" ? entry.details : entry.details ? JSON.stringify(entry.details) : ""}</td>
             </tr>
           ))}
         </tbody>

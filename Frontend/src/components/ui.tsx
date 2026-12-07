@@ -22,11 +22,11 @@ export function PanelHead({ title, subtitle, action }: { title: string; subtitle
 }
 
 export function SeverityChip({ level }: { level: string }) {
-  return <span className={`chip ${levelClass(level)}`}>{level.toUpperCase()}</span>;
+  return <span className={`chip ${levelClass(level)}`}>{(level ?? "UNKNOWN").toUpperCase()}</span>;
 }
 
 export function StatusChip({ status }: { status: string }) {
-  const s = status.toUpperCase().replaceAll("_", " ");
+  const s = (status ?? "UNKNOWN").toUpperCase().replaceAll("_", " ");
   const cls = s.includes("CRITICAL") ? "critical" : s.includes("HIGH") || s.includes("AWAITING") || s.includes("PENDING") ? "high" : s.includes("RESOLVED") || s.includes("RECOVERED") || s.includes("PROCESSED") || s.includes("ONLINE") || s.includes("EXECUTED") ? "low" : "neutral";
   return <span className={`chip ${cls}`}>{s}</span>;
 }

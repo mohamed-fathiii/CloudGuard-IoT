@@ -56,12 +56,12 @@ export interface User {
   email: string;
   role: Role;
   active: boolean;
+  invitationPending?: boolean;
   createdAt: string;
 }
 
 export interface Session {
   user: User;
-  token: string;
   expiresAt: string;
 }
 
@@ -256,5 +256,5 @@ export interface ApiError {
 }
 
 export function humanize(value: string): string {
-  return value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return (value ?? "").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }

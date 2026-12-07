@@ -29,7 +29,7 @@ export default function CloudResourcesPage() {
     setBusy(true); setErrorMessage("");
     try {
       await rescanCloudResources(session?.user.email ?? "demo");
-      notify("Simulated rescan complete. No AWS API call was made.");
+      notify("Cloud scan complete.");
       reload();
     } catch (cause) {
       setErrorMessage(toError(cause).message);
@@ -44,17 +44,17 @@ export default function CloudResourcesPage() {
         <div>
           <div className="eyebrow">CLOUD ATTACHMENT</div>
           <h2>Cloud Resources</h2>
-          <p>Simulated inventory used for cross-domain correlation in the prototype.</p>
+          <p>Live AWS inventory for cross-domain correlation.</p>
         </div>
         <div className="page-actions">
           {can("manageDevices") ? (
-            <button className="btn btn-primary" onClick={rescan} disabled={busy}>{busy ? "Scanning…" : "Run simulated scan"}</button>
+            <button className="btn btn-primary" onClick={rescan} disabled={busy}>{busy ? "Scanning…" : "Scan AWS resources"}</button>
           ) : <span className="toolbar-note">Read-only for this role.</span>}
         </div>
       </div>
 
       <div className="notice info" style={{ marginBottom: 16 }}>
-        AWS integration is <strong>SIMULATED</strong>. These records are fixtures, not live cloud resources, and no production resource was touched.
+        Live AWS inventory (read-only). Scan uses the instance IAM role and does not modify any AWS resource.
       </div>
 
       <Panel>
@@ -65,7 +65,7 @@ export default function CloudResourcesPage() {
             {["EC2", "S3", "IAM", "LAMBDA", "RDS", "VPC", "CLOUDFRONT", "OTHER"].map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           <div className="filter-spacer" />
-          <span className="toolbar-note">{rows.length} of {data?.length ?? 0} simulated resources</span>
+          <span className="toolbar-note">{rows.length} of {data?.length ?? 0} resources</span>
         </div>
 
         <ErrorBanner error={error} onRetry={reload} />
@@ -93,7 +93,7 @@ export default function CloudResourcesPage() {
       </Panel>
 
       {selected && (
-        <Modal title={selected.resourceName} subtitle="Simulated cloud resource record" onClose={() => setSelected(null)} footer={<button className="btn" onClick={() => setSelected(null)}>Close</button>}>
+        <Modal title={selected.resourceName} subtitle="Cloud resource details" onClose={() => setSelected(null)} footer={<button className="btn" onClick={() => setSelected(null)}>Close</button>}>
           <KeyValue rows={[
             { label: "Resource ID", value: <span className="mono">{selected.id}</span> },
             { label: "Provider", value: selected.provider },

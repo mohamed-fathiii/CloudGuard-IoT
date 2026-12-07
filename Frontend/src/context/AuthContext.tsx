@@ -1,26 +1,30 @@
 "use client";
 
-/**
- * DEMO SESSION ONLY. M1 owns production authentication (Auth.js credentials +
- * server-side RBAC). This context exists so the frontend can be exercised
- * before M1 is available; replace it with the M1 session provider during
- * integration. See `docs/API-INTEGRATION.md`.
- */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { storeToken } from "@/lib/api/client";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { getCurrentSession, logout } from "@/lib/api/services";
 import type { Role, Session } from "@/lib/types";
-import { demoRoleForEmail, makeDemoSession } from "@/lib/mock/fixtures";
 
-const SESSION_KEY = "cloudguard.demo.session";
-
-export type GuardAction = "approve" | "manageUsers" | "manageDevices" | "changeSettings" | "respond" | "viewAudit";
+export type GuardAction =
+  | "approve"
+  | "manageUsers"
+  | "manageDevices"
+  | "changeSettings"
+  | "respond"
+  | "viewAudit";
 
 interface AuthContextValue {
   session: Session | null;
   ready: boolean;
-  signIn: (email: string, role: Role) => Session;
-  signOut: () => void;
-  switchRole: (role: Role) => void;
+  signIn: (session: Session) => void;
+  signOut: () => Promise<void>;
   can: (action: GuardAction) => boolean;
 }
 
@@ -37,61 +41,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
+    getCurrentSession()
+      .then((current) => {
+        if (active) setSession(current);
+      })
+      .catch((error) => {
+        console.error("[auth] Failed to restore session:", error);
+        if (active) setSession(null);
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signIn = useCallback((authenticatedSession: Session) => {
+    setSession(authenticatedSession);
+  }, []);
+
+  const signOut = useCallback(async () => {
     try {
-      const raw = window.localStorage.getItem(SESSION_KEY);
-      if (raw) setSession(JSON.parse(raw) as Session);
-    } catch {
-      window.localStorage.removeItem(SESSION_KEY);
+      await logout();
+    } finally {
+      setSession(null);
     }
-    setReady(true);
   }, []);
 
-  const persist = useCallback((next: Session | null) => {
-    setSession(next);
-    storeToken(next?.token ?? null);
-    if (next) window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));
-    else window.localStorage.removeItem(SESSION_KEY);
-  }, []);
+  const can = useCallback(
+    (action: GuardAction) => {
+      const role = session?.user.role;
+      if (!role) return false;
 
-  const signIn = useCallback((email: string, role: Role) => {
-    const next = makeDemoSession(email, role);
-    persist(next);
-    return next;
-  }, [persist]);
+      switch (action) {
+        case "approve":
+        case "manageUsers":
+        case "manageDevices":
+        case "changeSettings":
+        case "viewAudit":
+          return role === "ADMINISTRATOR";
 
-  const signOut = useCallback(() => persist(null), [persist]);
+        case "respond":
+          return role === "ADMINISTRATOR" || role === "SECURITY_ANALYST";
 
-  const switchRole = useCallback((role: Role) => {
-    setSession((current) => {
-      if (!current) return current;
-      const next = makeDemoSession(current.user.email, role);
-      storeToken(next.token);
-      window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
-
-  const can = useCallback((action: GuardAction) => {
-    const role = session?.user.role;
-    if (!role) return false;
-    switch (action) {
-      case "approve":
-      case "manageUsers":
-      case "manageDevices":
-      case "changeSettings":
-      case "viewAudit":
-        return role === "ADMINISTRATOR";
-      case "respond":
-        return role === "ADMINISTRATOR" || role === "SECURITY_ANALYST";
-      default:
-        return false;
-    }
-  }, [session]);
+        default:
+          return false;
+      }
+    },
+    [session],
+  );
 
   const value = useMemo(
-    () => ({ session, ready, signIn, signOut, switchRole, can }),
-    [session, ready, signIn, signOut, switchRole, can],
+    () => ({ session, ready, signIn, signOut, can }),
+    [session, ready, signIn, signOut, can],
   );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -99,8 +107,4 @@ export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
   return ctx;
-}
-
-export function roleForEmail(email: string): Role {
-  return demoRoleForEmail(email);
 }

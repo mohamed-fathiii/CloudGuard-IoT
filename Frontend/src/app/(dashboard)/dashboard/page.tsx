@@ -36,7 +36,7 @@ export default function DashboardPage() {
         <div>
           <div className="eyebrow">MONITORING OVERVIEW</div>
           <h2>Security Overview</h2>
-          <p>{today} · Demo data from the prototype rule engine</p>
+          <p>{today} | Live security monitoring</p>
         </div>
         <div className="page-actions">
           <Link href="/incidents" className="btn">View incidents</Link>
@@ -46,25 +46,25 @@ export default function DashboardPage() {
 
       <div className="metric-grid">
         <Metric label="Registered devices" value={summary.totalDevices} note={`${summary.simulatedDevices} simulated`} />
-        <Metric label="Processed events" value={summary.totalSecurityEvents} note="Prototype rule-engine output" />
-        <Metric label="Critical alerts" value={summary.criticalEvents} note="Risk score 80–100" tone="critical" />
+        <Metric label="Processed events" value={summary.totalSecurityEvents} note="Rule-engine detections" />
+        <Metric label="Critical alerts" value={summary.criticalEvents} note="Risk score 80ΓÇô100" tone="critical" />
         <Metric label="Open incidents" value={summary.openIncidents} note={`${summary.approvalsPending} awaiting approval`} tone="warning" />
       </div>
 
       <div className="grid-main">
         <div className="stack">
           <Panel>
-            <PanelHead title="Security events over time" subtitle="Sampled 24-hour window from the demo dataset" action={<Link href="/events" className="table-link">Event stream →</Link>} />
+            <PanelHead title="Security events over time" subtitle="24-hour event activity" action={<Link href="/events" className="table-link">Event stream ΓåÆ</Link>} />
             <TrendChart data={summary.trend} />
           </Panel>
 
           <Panel>
-            <PanelHead title="Recent security events" subtitle="Newest detections first" action={<Link href="/events" className="table-link">View all →</Link>} />
+            <PanelHead title="Recent security events" subtitle="Newest detections first" action={<Link href="/events" className="table-link">View all ΓåÆ</Link>} />
             <EventTable events={recentEvents} compact />
           </Panel>
 
           <Panel>
-            <PanelHead title="Incidents requiring attention" subtitle="Open and investigating cases" action={<Link href="/incidents" className="table-link">All incidents →</Link>} />
+            <PanelHead title="Incidents requiring attention" subtitle="Open and investigating cases" action={<Link href="/incidents" className="table-link">All incidents ΓåÆ</Link>} />
             <IncidentTable incidents={recentIncidents} />
           </Panel>
         </div>
@@ -79,7 +79,7 @@ export default function DashboardPage() {
                   <span className="alert-mark" aria-hidden="true" />
                   <span>
                     <span className="alert-title"><SeverityChip level={event.severity} /> {event.title}</span>
-                    <span className="alert-meta" style={{ display: "block" }}>{formatDate(event.detectedAt)} · score {event.riskScore} · {event.deviceId}</span>
+                    <span className="alert-meta" style={{ display: "block" }}>{formatDate(event.detectedAt)} ┬╖ score {event.riskScore} ┬╖ {event.deviceId}</span>
                   </span>
                   <span className="alert-score">{event.riskScore}</span>
                 </Link>

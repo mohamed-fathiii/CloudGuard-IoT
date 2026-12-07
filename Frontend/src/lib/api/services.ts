@@ -41,13 +41,6 @@ import { CANONICAL_DEVICE_TYPES } from "@/lib/types";
 
 export const USE_MOCK = (process.env.NEXT_PUBLIC_USE_MOCK_DATA ?? "1") !== "0";
 
-/** Seed accounts from the implementation plan. Demo-only; never used in real mode. */
-export const DEMO_ACCOUNTS: { email: string; password: string; role: Role; label: string }[] = [
-  { email: "admin@example.com", password: "demo1234", role: "ADMINISTRATOR", label: "Administrator" },
-  { email: "analyst@example.com", password: "demo1234", role: "SECURITY_ANALYST", label: "Security Analyst" },
-  { email: "viewer@example.com", password: "demo1234", role: "VIEWER", label: "Viewer" },
-];
-
 /** Demo-only custom device types, persisted in the browser so they can be reused. */
 const CUSTOM_TYPES_KEY = "cloudguard.demo.deviceTypes";
 
@@ -148,29 +141,28 @@ function contains(haystack: string[], needle: string | undefined): boolean {
 
 /* ------------------------------------------------------------------ auth */
 
-export async function login(email: string, password: string, role: Role): Promise<Session> {
-  await wait(260);
-  if (USE_MOCK) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RequestError(400, "VALIDATION_ERROR", "Enter a valid email address.");
-    if (password.length < 8) throw new RequestError(400, "VALIDATION_ERROR", "Password must be at least 8 characters.");
-    if (password === "wrong-password") throw new RequestError(401, "INVALID_CREDENTIALS", "The email or password was not accepted.");
-    if (role !== FIX.demoRoleForEmail(email)) {
-      throw new RequestError(400, "ROLE_MISMATCH", "For this demo account, use the role associated with the email address.");
+export async function login(email: string, password: string): Promise<Session> {
+  return apiFetch<Session>(ENDPOINTS.auth.login, {
+    method: "POST",
+    body: { email, password },
+  });
+}
+
+export async function getCurrentSession(): Promise<Session | null> {
+  try {
+    return await apiFetch<Session>(ENDPOINTS.auth.session);
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 401) {
+      return null;
     }
-    addAudit(email, "LOGIN", "OTHER", "-", "Demo session started; role selected from seed accounts.");
-    return FIX.makeDemoSession(email, role);
+    throw error;
   }
-  // Integration placeholder: M1 owns Auth.js credentials auth and must confirm
-  // whether this route is an HTTP endpoint or a client helper.
-  return apiFetch<Session>(ENDPOINTS.auth.login, { method: "POST", body: { email, password } });
 }
 
 export async function logout(): Promise<void> {
-  if (USE_MOCK) {
-    await wait(80);
-    return;
-  }
-  await apiFetch<void>(ENDPOINTS.auth.logout, { method: "POST" });
+  await apiFetch<{ loggedOut: boolean }>(ENDPOINTS.auth.logout, {
+    method: "POST",
+  });
 }
 
 /* -------------------------------------------------------------- dashboard */
@@ -251,8 +243,8 @@ export async function getRecentEvents(limit = 6): Promise<SecurityEvent[]> {
     await wait(90);
     return [...events].sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt)).slice(0, limit);
   }
-  const raw = await apiFetch<SecurityEvent[] | Page<SecurityEvent>>(withQuery(ENDPOINTS.dashboard.recentEvents, { limit }));
-  return Array.isArray(raw) ? raw : raw.items;
+  const raw = await listEvents({ page: 1, pageSize: limit });
+  return raw.items;
 }
 
 export async function getRecentIncidents(limit = 3): Promise<Incident[]> {
@@ -260,8 +252,10 @@ export async function getRecentIncidents(limit = 3): Promise<Incident[]> {
     await wait(90);
     return [...incidents].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, limit);
   }
-  const raw = await apiFetch<Incident[] | Page<Incident>>(withQuery(ENDPOINTS.dashboard.recentIncidents, { limit }));
-  return Array.isArray(raw) ? raw : raw.items;
+  const raw = await listIncidents();
+  return [...raw]
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, limit);
 }
 
 /* ---------------------------------------------------------------- devices */
@@ -382,6 +376,27 @@ const DISCOVERY_POOL: { name: string; type: CanonicalDeviceType; model: string; 
  * Demo mode simulates the same contract so the UI can be exercised without a
  * backend; it never touches the real network.
  */
+async function tryLocalPtSync(): Promise<NetworkScanResult | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch("http://127.0.0.1:8765/sync", { method: "POST", signal: ctrl.signal });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const raw = await res.json();
+    if (!raw || raw.ok === false) return null;
+    return {
+      scannedAt: new Date().toISOString(),
+      found: raw.found ?? raw.upserted ?? 0,
+      added: 0,
+      skipped: 0,
+      devices: [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function scanNetwork(actor: string): Promise<NetworkScanResult> {
   if (USE_MOCK) {
     await wait(1200);
@@ -428,6 +443,7 @@ export async function scanNetwork(actor: string): Promise<NetworkScanResult> {
     };
   }
 
+  const local = await tryLocalPtSync();
   const raw = await apiFetch<NetworkScanResult | Device[]>(ENDPOINTS.devices.scan, { method: "POST", body: {} });
   if (Array.isArray(raw)) {
     return { scannedAt: new Date().toISOString(), found: raw.length, added: raw.length, skipped: 0, devices: raw };
@@ -517,7 +533,14 @@ export async function listEvents(filters: EventFilters = {}): Promise<Page<Secur
     });
     return paginate(rows, page, pageSize);
   }
-  const raw = await apiFetch<Page<SecurityEvent> | SecurityEvent[]>(withQuery(ENDPOINTS.events.list, { ...filters }));
+  const { processingState: _processingState, ...apiFilters } = filters;
+  const raw = await apiFetch<Page<SecurityEvent> | SecurityEvent[]>(
+    withQuery(ENDPOINTS.events.list, {
+      ...apiFilters,
+      deviceId: filters.deviceId === "ALL" ? undefined : filters.deviceId,
+      range: filters.range === "ALL" ? undefined : filters.range,
+    }),
+  );
   return normalizePage(raw, page, pageSize);
 }
 
@@ -709,11 +732,25 @@ export async function listUsers(): Promise<User[]> {
     await wait(100);
     return clone(users);
   }
+
   const raw = await apiFetch<User[] | Page<User>>(ENDPOINTS.users.list);
   return Array.isArray(raw) ? raw : raw.items;
 }
 
-export interface InviteInput { name: string; email: string; role: Role }
+export interface InviteInput {
+  name: string;
+  email: string;
+  role: Role;
+}
+
+export type UserUpdateInput = Partial<Pick<User, "name" | "email" | "role" | "active">>;
+
+export interface UserInvitationResult {
+  userId: string;
+  email: string;
+  invitationSent: boolean;
+  expiresInMinutes: number;
+}
 
 export async function inviteUser(input: InviteInput, actor: string): Promise<User> {
   if (USE_MOCK) {
@@ -721,19 +758,111 @@ export async function inviteUser(input: InviteInput, actor: string): Promise<Use
     if (users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) {
       throw new RequestError(409, "DUPLICATE_USER", "A user with this email already exists.");
     }
+
     const user: User = {
       id: `USR-${String(users.length + 1).padStart(3, "0")}`,
       name: input.name,
       email: input.email,
       role: input.role,
       active: true,
+      invitationPending: true,
       createdAt: new Date().toISOString(),
     };
+
     users.push(user);
     addAudit(actor, "INVITE_USER", "OTHER", user.id, "Demo invitation recorded; no email was sent.");
     return user;
   }
-  return apiFetch<User>(ENDPOINTS.users.list, { method: "POST", body: input });
+
+  return apiFetch<User>(ENDPOINTS.users.list, {
+    method: "POST",
+    body: { ...input, active: true },
+  });
+}
+
+export async function updateUser(
+  userId: string,
+  patch: UserUpdateInput,
+  actor: string,
+): Promise<User> {
+  if (USE_MOCK) {
+    await wait(180);
+
+    const user = users.find((item) => item.id === userId);
+    if (!user) {
+      throw new RequestError(404, "NOT_FOUND", "User not found.");
+    }
+
+    if (
+      patch.email &&
+      users.some((item) => item.id !== userId && item.email.toLowerCase() === patch.email!.toLowerCase())
+    ) {
+      throw new RequestError(409, "CONFLICT", "This email address is already in use.");
+    }
+
+    Object.assign(user, patch);
+    addAudit(actor, "UPDATE_USER", "OTHER", user.id, "Demo user updated in memory.");
+    return clone(user);
+  }
+
+  return apiFetch<User>(ENDPOINTS.users.detail(userId), {
+    method: "PATCH",
+    body: patch,
+  });
+}
+
+export async function deactivateUser(userId: string, actor: string): Promise<User> {
+  if (USE_MOCK) {
+    await wait(180);
+
+    const user = users.find((item) => item.id === userId);
+    if (!user) {
+      throw new RequestError(404, "NOT_FOUND", "User not found.");
+    }
+
+    user.active = false;
+    addAudit(actor, "DEACTIVATE_USER", "OTHER", user.id, "Demo user deactivated in memory.");
+    return clone(user);
+  }
+
+  return apiFetch<User>(ENDPOINTS.users.detail(userId), {
+    method: "DELETE",
+  });
+}
+
+export async function resendUserInvitation(
+  userId: string,
+  actor: string,
+): Promise<UserInvitationResult> {
+  if (USE_MOCK) {
+    await wait(180);
+
+    const user = users.find((item) => item.id === userId);
+    if (!user) {
+      throw new RequestError(404, "NOT_FOUND", "User not found.");
+    }
+
+    if (!user.active) {
+      throw new RequestError(403, "FORBIDDEN", "Cannot invite an inactive user.");
+    }
+
+    if (user.invitationPending !== true) {
+      throw new RequestError(409, "INVITATION_NOT_PENDING", "This user has already completed account setup.");
+    }
+
+    addAudit(actor, "RESEND_USER_INVITATION", "OTHER", user.id, "Demo invitation resend recorded; no email was sent.");
+
+    return {
+      userId: user.id,
+      email: user.email,
+      invitationSent: true,
+      expiresInMinutes: 30,
+    };
+  }
+
+  return apiFetch<UserInvitationResult>(ENDPOINTS.users.invitation(userId), {
+    method: "POST",
+  });
 }
 
 export async function getSettings(): Promise<SystemSettings> {

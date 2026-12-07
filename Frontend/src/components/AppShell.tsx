@@ -10,10 +10,9 @@ import { USE_MOCK } from "@/lib/api/services";
 import { ROLE_LABELS, useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { initials } from "@/lib/format";
-import type { Role } from "@/lib/types";
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session, ready, signOut, switchRole, can } = useAuth();
+  const { session, ready, signOut, can } = useAuth();
   const { notify } = useToast();
   const pathname = usePathname();
   const router = useRouter();
@@ -40,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="boot">
         <Logo />
-        <span className="mono">Restoring demo session…</span>
+        <span className="mono">Restoring session…</span>
       </div>
     );
   }
@@ -168,22 +167,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <div className="popover-foot" style={{ borderBottom: "1px solid var(--line-soft)" }}>
               <div className="mono" style={{ fontSize: 11 }}>{session.user.email}</div>
-              <div className="dim" style={{ fontSize: 10, marginTop: 3 }}>Demo session · client-side only</div>
+              <div className="dim" style={{ fontSize: 10, marginTop: 3 }}>Authenticated account</div>
             </div>
-            <div className="popover-label">Switch demo role</div>
-            {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-              <button key={r} className="popover-item role-item" onClick={() => { switchRole(r); setUserOpen(false); notify(`Demo role switched to ${ROLE_LABELS[r]}.`); }}>
-                <span>{ROLE_LABELS[r]}</span>
-                {r === role && <Icon name="check" />}
-              </button>
-            ))}
             {can("changeSettings") && (
               <Link href="/settings" className="popover-item" onClick={() => setUserOpen(false)}>
                 <strong>Settings</strong><small>Console configuration</small>
               </Link>
             )}
-            <button className="popover-item" onClick={() => { signOut(); setUserOpen(false); router.push("/login"); }}>
-              <strong>Sign out</strong><small>End demo session</small>
+            <button
+              className="popover-item"
+              onClick={() => {
+                void signOut().finally(() => {
+                  setUserOpen(false);
+                  router.push("/login");
+                });
+              }}
+            >
+              <strong>Sign out</strong><small>End your current session</small>
             </button>
           </div>
         )}
