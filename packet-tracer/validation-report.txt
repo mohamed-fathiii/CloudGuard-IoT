@@ -1,0 +1,64 @@
+CloudGuard Smart Home - Offline Validation Report
+Generated: 2026-05-13 (rebuilt with layout/WPA2/IoT-server/automation)
+File: CloudGuard-SmartHome.pkt
+SHA256: A01205AB8490BEEEA8449B9568DE67E928EF83FE70337508A3D362C7B2F953F9
+Size: 149167 bytes
+
+== pkt info ==
+file        : C:\Users\UseR\CloudGuard-IoT\packet-tracer\CloudGuard-SmartHome.pkt
+size        : 149,167 bytes
+format      : pkt
+cipher      : twofish
+key byte    : 0x89  (repeated x16)
+iv byte     : 0x10  (repeated x16)
+root tag    : PACKETTRACER5
+kind        : network lab (.pkt)
+xml bytes   : 1,885,531
+
+== pkt audit ==
+device_names: 52 raw, 52 distinct
+end_device_ips: 8 raw, 8 distinct
+config lines  : min=20 median=135 max=239 total=622 (5 IOS/ASA devices, by model); 622 <LINE> elements in 5 RUNNINGCONFIG blocks
+services      : 0 DNS records (0 distinct x 1 servers)
+  aaa_users: 1 raw, 1 distinct
+RESULT: PASSED (0 failures, 0 warnings)
+
+== validate_lab.py ==
+file        : CloudGuard-SmartHome.pkt (149,167 bytes)
+xml         : 1,885,531 bytes
+devices     : 52
+links       : 49
+round-trip  : byte-exact
+
+model inventory:
+   2  2911
+   2  2960-24TT
+   1  3560-24PS
+   2  AccessPoint-PT
+   3  Air Conditioner
+   4  Appliance(0)
+   1  CO Detector
+   1  Cloud-PT
+   1  Door
+   1  Fan
+   1  Garage Door
+   1  Home Speaker
+   2  Humidity Monitor
+   2  Laptop-PT
+   1  Lawn Sprinkler
+   3  Light
+   3  Motion Detector
+   3  PC-PT
+   1  RFID Reader
+   1  SMARTPHONE-PT
+   2  Server-PT
+   1  Siren
+   1  Smart LED
+   1  Smoke Detector
+   1  TabletPC-PT
+   4  Temperature Monitor
+   3  Water Level Monitor
+   1  Webcam
+   2  Window
+
+RESULT: PASSED (0 errors, 0 warnings)

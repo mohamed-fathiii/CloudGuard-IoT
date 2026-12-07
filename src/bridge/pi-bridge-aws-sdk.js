@@ -21,9 +21,59 @@ const clientId = process.env.MQTT_CLIENT_ID || "CloudGuard-PT-Bridge-01";
 const topic = process.env.MQTT_TOPIC || "CloudGuard/test/events";
 const port = Number(process.env.BRIDGE_PORT || 8080);
 const ALLOWED_COMMANDS = new Set(["lock", "unlock", "open", "close", "status"]);
+const CG_URL = (process.env.CLOUDGUARD_URL || "https://cloudguard.coreitgroup.org").replace(/\/+$/, "");
+const CG_EVENT_TYPES = new Set(["UNAUTHORIZED_ACCESS","FAILED_LOGIN","MALWARE_DETECTED","ANOMALOUS_TRAFFIC","PORT_SCAN","PRIVILEGE_ESCALATION","CONFIGURATION_CHANGE","DATA_EXFILTRATION","FIRMWARE_TAMPERING","OTHER"]);
+const CG_SEVERITIES = new Set(["LOW","MEDIUM","HIGH","CRITICAL"]);
+const deviceIdCache = new Map();
 
 const log = (o) => console.log(JSON.stringify({ ts: new Date().toISOString(), ...o }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function resolveCloudGuardDeviceId(name) {
+  const key = String(name || "").trim();
+  if (!key) return null;
+  if (deviceIdCache.has(key)) return deviceIdCache.get(key);
+  try {
+    const r = await fetch(`${CG_URL}/api/v1/devices?search=${encodeURIComponent(key)}&pageSize=20`);
+    const j = await r.json();
+    const items = (j && j.data && j.data.items) || [];
+    const hit = items.find((d) => String(d.deviceName || "").toLowerCase() === key.toLowerCase()) || items[0];
+    const id = hit && hit.id ? hit.id : null;
+    deviceIdCache.set(key, id);
+    return id;
+  } catch (e) {
+    log({ stage: "cloudguard", status: "device_lookup_error", device: key, message: e && e.message });
+    return null;
+  }
+}
+
+async function forwardToCloudGuard(event, eventUid) {
+  const sev = String(event.severity || "low").toUpperCase();
+  const severity = CG_SEVERITIES.has(sev) ? sev : "LOW";
+  const et = String(event.eventType || "OTHER").toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  const eventType = CG_EVENT_TYPES.has(et) ? et : "OTHER";
+  const deviceId = await resolveCloudGuardDeviceId(event.sourceId);
+  const body = {
+    sourceType: "IOT_DEVICE",
+    eventType,
+    severity,
+    title: String(event.description || `${event.eventType} from ${event.sourceId}`).slice(0, 200),
+    description: `Packet Tracer event (${event.sourceId}): ${event.description || event.eventType}`,
+    rawPayload: { source: "packet_tracer_bridge", eventUid, sourceId: event.sourceId, originalEventType: event.eventType, metadata: event.metadata || {} },
+  };
+  if (deviceId) body.deviceId = deviceId;
+  const srcIp = event && event.metadata && event.metadata.sourceIp;
+  if (srcIp && /^\d+\.\d+\.\d+\.\d+$/.test(String(srcIp))) body.sourceIp = String(srcIp);
+  const r = await fetch(`${CG_URL}/api/v1/security-events`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await r.text();
+  let data; try { data = JSON.parse(text); } catch { data = { raw: text.slice(0, 300) }; }
+  if (!r.ok) throw new Error(`cloudguard ${r.status}: ${text.slice(0, 300)}`);
+  return data;
+}
 
 function hashEvent(e) {
   return crypto.createHash("sha256")
@@ -161,8 +211,18 @@ async function main() {
       try {
         await publishEvent(payload);
         log({ stage: "publish", status: "ok", eventUid: out.eventUid, deviceId: out.event.sourceId, eventType: out.event.eventType, bytes: meta.payloadSizeBytes, command: command || null, denied, topic });
+        // forward to CloudGuard dashboard (best-effort)
+        let cg = { ok: false };
+        try {
+          const cgRes = await forwardToCloudGuard(out.event, out.eventUid);
+          cg = { ok: true, id: cgRes && cgRes.data && cgRes.data.id, riskLevel: cgRes && cgRes.data && cgRes.data.riskLevel };
+          log({ stage: "cloudguard", status: "ok", eventUid: out.eventUid, deviceId: out.event.sourceId, eventId: cg.id, riskLevel: cg.riskLevel });
+        } catch (cgErr) {
+          cg = { ok: false, error: cgErr && cgErr.message };
+          log({ stage: "cloudguard", status: "error", eventUid: out.eventUid, message: cgErr && cgErr.message });
+        }
         res.writeHead(denied ? 403 : 200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: !denied, denied, eventUid: out.eventUid, bytes: meta.payloadSizeBytes, topic }));
+        res.end(JSON.stringify({ ok: !denied, denied, eventUid: out.eventUid, bytes: meta.payloadSizeBytes, topic, cloudguard: cg }));
       } catch (err) {
         log({ stage: "publish", status: "error", eventUid: out.eventUid, message: err.message });
         res.writeHead(502, { "content-type": "application/json" });
