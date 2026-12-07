@@ -1,26 +1,69 @@
-/**
- * POST /api/v1/auth/logout — مؤقت (M1 هيمسحه مع Auth.js)
- * الـ Frontend بيستخدم localStorage مش cookie session، فمفيش حاجة نمسحها
- * server-side. بنسجل الحدث في الـ audit وبنرجّع نجاح.
- */
-
 import type { NextRequest } from "next/server";
-import { ok } from "@/lib/envelope";
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+
+import { db } from "@/db";
+import { appSession } from "@/db/schema";
+import { ok, fail } from "@/lib/envelope";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
+const COOKIE_NAME = "cg_session";
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function clearSessionCookie(response: Response) {
+  response.headers.append(
+    "Set-Cookie",
+    `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0${
+      process.env.NODE_ENV === "production" ? "; Secure" : ""
+    }`,
+  );
+
+  return response;
+}
+
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
+  const rawToken = req.cookies.get(COOKIE_NAME)?.value;
 
-  await audit({
-    actorType: "USER",
-    actorId: (body as { email?: string })?.email ?? "unknown",
-    action: "LOGOUT",
-    entityType: "OTHER",
-    ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? undefined,
-    details: { note: "M2 temporary auth" },
-  });
+  if (!rawToken) {
+    return clearSessionCookie(ok({ loggedOut: true }, "Logged out successfully."));
+  }
 
-  return ok({ loggedOut: true }, "تم تسجيل الخروج.");
+  try {
+    const tokenHash = hashToken(rawToken);
+
+    const [deletedSession] = await db
+      .delete(appSession)
+      .where(eq(appSession.tokenHash, tokenHash))
+      .returning({
+        userId: appSession.userId,
+      });
+
+    if (deletedSession) {
+      await audit({
+        actorType: "USER",
+        actorId: deletedSession.userId,
+        action: "LOGOUT",
+        entityType: "OTHER",
+        ipAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+      });
+    }
+
+    return clearSessionCookie(
+      ok({ loggedOut: true }, "Logged out successfully."),
+    );
+  } catch (error) {
+    console.error("[auth/logout] Logout failed:", error);
+
+    return clearSessionCookie(
+      fail(
+        "DATABASE_UNAVAILABLE",
+        "Unable to complete logout at this time.",
+      ),
+    );
+  }
 }

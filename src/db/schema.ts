@@ -406,6 +406,7 @@ export const appUser = pgTable(
     userId: uuid("user_id").primaryKey().defaultRandom(),
     name: varchar("name", { length: 100 }).notNull(),
     email: varchar("email", { length: 150 }).notNull(),
+    passwordHash: varchar("password_hash", { length: 255 }),
     role: varchar("role", { length: 20 }).notNull().default("VIEWER"),
     active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -420,7 +421,54 @@ export const appUser = pgTable(
 );
 
 /* ================================================================
-   10) app_setting  --  system settings (single row, singleton)
+   10) app_session -- server-side authentication sessions
+   ================================================================ */
+
+export const appSession = pgTable(
+  "app_session",
+  {
+    sessionId: uuid("session_id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => appUser.userId, { onDelete: "cascade" }),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_app_session_token_hash").on(t.tokenHash),
+    index("idx_app_session_user_id").on(t.userId),
+    index("idx_app_session_expires_at").on(t.expiresAt),
+  ],
+);
+
+/* ================================================================
+   Password reset tokens
+   ================================================================ */
+
+export const appPasswordReset = pgTable(
+  "app_password_reset",
+  {
+    resetId: uuid("reset_id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => appUser.userId, { onDelete: "cascade" }),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    purpose: varchar("purpose", { length: 20 }).notNull().default("PASSWORD_RESET"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_app_password_reset_token_hash").on(t.tokenHash),
+    check(
+      "ck_app_password_reset_purpose",
+      sql`${t.purpose} IN ('PASSWORD_RESET', 'INVITATION')`,
+    ),
+    index("idx_app_password_reset_user_id").on(t.userId),
+    index("idx_app_password_reset_expires_at").on(t.expiresAt),
+    index("idx_app_password_reset_created_at").on(t.createdAt),
+  ],
+);
+
+/* ================================================================
+   11) app_setting  --  system settings (single row, singleton)
    ================================================================ */
 
 export const appSetting = pgTable(

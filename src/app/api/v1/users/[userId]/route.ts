@@ -10,13 +10,18 @@
  */
 
 import type { NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { appUser, ROLE_VALUES } from "@/db/schema";
 import { ok, fail, validationFail } from "@/lib/envelope";
 import { withErrorHandling } from "@/lib/api-error";
 import { audit } from "@/lib/audit";
+import {
+  getAuthenticatedUser,
+  unauthorizedResponse,
+  forbiddenResponse,
+} from "@/lib/auth/authorization";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +31,18 @@ const shape = (r: typeof appUser.$inferSelect) => ({
   email: r.email,
   role: r.role,
   active: r.active,
+  invitationPending: r.passwordHash === null,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
 });
 
 type Ctx = { params: Promise<{ userId: string }> };
 
-export const GET = withErrorHandling(async (_req: NextRequest, ctx: Ctx) => {
+export const GET = withErrorHandling(async (req: NextRequest, ctx: Ctx) => {
+  const currentUser = await getAuthenticatedUser(req);
+  if (!currentUser) return unauthorizedResponse();
+  if (currentUser.role !== "ADMINISTRATOR") return forbiddenResponse();
+
   const { userId } = await ctx.params;
   if (!z.string().uuid().safeParse(userId).success) {
     return fail("VALIDATION_ERROR", "userId لازم يكون UUID صالح");
@@ -46,13 +56,17 @@ export const GET = withErrorHandling(async (_req: NextRequest, ctx: Ctx) => {
 
 const patchSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  email: z.string().email("إيميل غير صالح").max(150).optional(),
+  email: z.string().trim().email("Invalid email address.").max(150)
+    .transform((value) => value.toLowerCase()).optional(),
   role: z.enum(ROLE_VALUES).optional(),
   active: z.boolean().optional(),
-  actor: z.string().max(150).optional(),
 });
 
 export const PATCH = withErrorHandling(async (req: NextRequest, ctx: Ctx) => {
+  const currentUser = await getAuthenticatedUser(req);
+  if (!currentUser) return unauthorizedResponse();
+  if (currentUser.role !== "ADMINISTRATOR") return forbiddenResponse();
+
   const { userId } = await ctx.params;
   if (!z.string().uuid().safeParse(userId).success) {
     return fail("VALIDATION_ERROR", "userId لازم يكون UUID صالح");
@@ -64,34 +78,88 @@ export const PATCH = withErrorHandling(async (req: NextRequest, ctx: Ctx) => {
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) return validationFail(parsed.error.flatten());
 
-  const { name, email, role, active, actor } = parsed.data;
+  const { name, email, role, active } = parsed.data;
+
+  if (userId === currentUser.userId && role !== undefined && role !== "ADMINISTRATOR") {
+    return fail("FORBIDDEN", "You cannot remove your own administrator role.");
+  }
+  if (userId === currentUser.userId && active === false) {
+    return fail("FORBIDDEN", "You cannot deactivate your own account.");
+  }
+
   if ([name, email, role, active].every((v) => v === undefined)) {
     return fail("VALIDATION_ERROR", "مفيش أي حقل للتحديث (name / email / role / active).");
   }
 
   try {
-    const [row] = await db
-      .update(appUser)
-      .set({
-        ...(name !== undefined ? { name } : {}),
-        ...(email !== undefined ? { email } : {}),
-        ...(role !== undefined ? { role } : {}),
-        ...(active !== undefined ? { active } : {}),
-        updatedAt: new Date(),
-      })
-      .where(eq(appUser.userId, userId))
-      .returning();
+    const result = await db.transaction(async (tx) => {
+      // Lock all active administrators to serialize admin-role changes.
+      const activeAdmins = await tx
+        .select({ userId: appUser.userId })
+        .from(appUser)
+        .where(
+          and(
+            eq(appUser.role, "ADMINISTRATOR"),
+            eq(appUser.active, true),
+          ),
+        )
+        .for("update");
 
+      const targetIsActiveAdmin = activeAdmins.some(
+        (admin) => admin.userId === userId,
+      );
+
+      const willRemainAdmin =
+        (role ?? "ADMINISTRATOR") === "ADMINISTRATOR" &&
+        (active ?? true) === true;
+
+      if (
+        targetIsActiveAdmin &&
+        !willRemainAdmin &&
+        activeAdmins.length <= 1
+      ) {
+        return { row: null, blocked: true };
+      }
+
+      const [updatedRow] = await tx
+        .update(appUser)
+        .set({
+          ...(name !== undefined ? { name } : {}),
+          ...(email !== undefined ? { email } : {}),
+          ...(role !== undefined ? { role } : {}),
+          ...(active !== undefined ? { active } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(appUser.userId, userId))
+        .returning();
+
+      return { row: updatedRow ?? null, blocked: false };
+    });
+
+    if (result.blocked) {
+      return fail(
+        "CONFLICT",
+        "The last active administrator cannot be demoted or deactivated.",
+        [],
+        409,
+      );
+    }
+
+    const row = result.row;
     if (!row) return fail("NOT_FOUND", "المستخدم غير موجود.");
 
-    await audit({
-      actorType: "USER",
-      actorId: actor ?? row.email,
-      action: "UPDATE_USER",
-      entityType: "OTHER",
-      entityId: row.userId,
-      details: { name: row.name, role: row.role, active: row.active },
-    });
+    try {
+      await audit({
+        actorType: "USER",
+        actorId: currentUser.userId,
+        action: "UPDATE_USER",
+        entityType: "OTHER",
+        entityId: row.userId,
+        details: { name: row.name, role: row.role, active: row.active },
+      });
+    } catch (auditError) {
+      console.error("[users/update] Success audit could not be recorded:", auditError);
+    }
 
     return ok(shape(row), "تم تحديث المستخدم.");
   } catch (e) {
@@ -103,29 +171,72 @@ export const PATCH = withErrorHandling(async (req: NextRequest, ctx: Ctx) => {
 });
 
 export const DELETE = withErrorHandling(async (req: NextRequest, ctx: Ctx) => {
+  const currentUser = await getAuthenticatedUser(req);
+  if (!currentUser) return unauthorizedResponse();
+  if (currentUser.role !== "ADMINISTRATOR") return forbiddenResponse();
+
   const { userId } = await ctx.params;
   if (!z.string().uuid().safeParse(userId).success) {
     return fail("VALIDATION_ERROR", "userId لازم يكون UUID صالح");
   }
 
-  const actor = new URL(req.url).searchParams.get("actor") ?? "api";
+  if (userId === currentUser.userId) {
+    return fail("FORBIDDEN", "You cannot deactivate your own account.");
+  }
 
-  const [row] = await db
-    .update(appUser)
-    .set({ active: false, updatedAt: new Date() })
-    .where(eq(appUser.userId, userId))
-    .returning();
+  const result = await db.transaction(async (tx) => {
+    // Lock all active administrators before checking the remaining count.
+    const activeAdmins = await tx
+      .select({ userId: appUser.userId })
+      .from(appUser)
+      .where(
+        and(
+          eq(appUser.role, "ADMINISTRATOR"),
+          eq(appUser.active, true),
+        ),
+      )
+      .for("update");
 
-  if (!row) return fail("NOT_FOUND", "المستخدم غير موجود.");
+    if (
+      activeAdmins.some((admin) => admin.userId === userId) &&
+      activeAdmins.length <= 1
+    ) {
+      return { row: null, blocked: true };
+    }
 
-  await audit({
-    actorType: "USER",
-    actorId: actor,
-    action: "DEACTIVATE_USER",
-    entityType: "OTHER",
-    entityId: row.userId,
-    details: { email: row.email },
+    const [updatedRow] = await tx
+      .update(appUser)
+      .set({ active: false, updatedAt: new Date() })
+      .where(eq(appUser.userId, userId))
+      .returning();
+
+    return { row: updatedRow ?? null, blocked: false };
   });
 
-  return ok(shape(row), "تم تعطيل المستخدم (soft delete).");
+  if (result.blocked) {
+    return fail(
+      "CONFLICT",
+      "The last active administrator cannot be deactivated.",
+      [],
+      409,
+    );
+  }
+
+  const row = result.row;
+  if (!row) return fail("NOT_FOUND", "المستخدم غير موجود.");
+
+  try {
+    await audit({
+      actorType: "USER",
+      actorId: currentUser.userId,
+      action: "DEACTIVATE_USER",
+      entityType: "OTHER",
+      entityId: row.userId,
+      details: { email: row.email },
+    });
+  } catch (auditError) {
+    console.error("[users/deactivate] Success audit could not be recorded:", auditError);
+  }
+
+  return ok(shape(row), "تم تعطيل المستخدم.");
 });

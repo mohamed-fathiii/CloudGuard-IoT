@@ -5,22 +5,24 @@
  *  GET  — قائمة المستخدمين (search + role + active + pagination)
  *  POST — إنشاء مستخدم جديد
  *
- *  ⚠️ الجدول `app_user` إضافة M2 خارج نطاق الـ ERD الرسمي —
- *     الواجهة بتحتاج صفحة /users. مفيش FK من الجداول الثمانية عليه.
- *
- *  ملاحظة أمنية: مفيش password هنا. الـ auth الحقيقي مسؤولية M1
- *  (Auth.js). الجدول ده للعرض والإدارة بس.
+ *  User management is restricted to ADMINISTRATOR sessions.
+ *  New accounts are created without a password and receive a
+ *  single-use, time-limited invitation link to set their password.
+ *  Passwords are managed by the M2 session authentication flow.
  */
 
 import type { NextRequest } from "next/server";
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { appUser, ROLE_VALUES } from "@/db/schema";
+import { appUser, appPasswordReset, ROLE_VALUES } from "@/db/schema";
 import { zPagination } from "@/db/validators";
 import { paginated, created, validationFail, fail } from "@/lib/envelope";
 import { withErrorHandling } from "@/lib/api-error";
 import { audit } from "@/lib/audit";
+import { getAuthenticatedUser, unauthorizedResponse, forbiddenResponse } from "@/lib/auth/authorization";
+import { sendUserInvitationEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,10 @@ const filtersSchema = zPagination.extend({
 });
 
 export const GET = withErrorHandling(async (req: NextRequest) => {
+  const currentUser = await getAuthenticatedUser(req);
+  if (!currentUser) return unauthorizedResponse();
+  if (currentUser.role !== "ADMINISTRATOR") return forbiddenResponse();
+
   const parsed = filtersSchema.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!parsed.success) return validationFail(parsed.error.flatten());
 
@@ -76,6 +82,7 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
     email: r.email,
     role: r.role,
     active: r.active,
+    invitationPending: r.passwordHash === null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   }));
@@ -87,35 +94,86 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
 
 const insertSchema = z.object({
   name: z.string().min(1).max(100),
-  email: z.string().email("إيميل غير صالح").max(150),
+  email: z.string().trim().email("Invalid email address.").max(150).transform((value) => value.toLowerCase()),
   role: z.enum(ROLE_VALUES),
   active: z.boolean().default(true),
-  actor: z.string().max(150).optional(),
 });
 
 export const POST = withErrorHandling(async (req: NextRequest) => {
+  const currentUser = await getAuthenticatedUser(req);
+  if (!currentUser) return unauthorizedResponse();
+  if (currentUser.role !== "ADMINISTRATOR") return forbiddenResponse();
+
   const body = await req.json().catch(() => null);
   if (!body) return fail("VALIDATION_ERROR", "JSON غير صالح في الـ body");
 
   const parsed = insertSchema.safeParse(body);
   if (!parsed.success) return validationFail(parsed.error.flatten());
 
-  const { name, email, role, active, actor } = parsed.data;
+  const { name, email, role, active } = parsed.data;
+
+  const rawToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
   try {
-    const [row] = await db
-      .insert(appUser)
-      .values({ name, email, role, active })
-      .returning();
+    const [row] = await db.transaction(async (tx) => {
+      const [createdRow] = await tx
+        .insert(appUser)
+        .values({ name, email, role, active, passwordHash: null })
+        .returning();
 
-    await audit({
-      actorType: "USER",
-      actorId: actor ?? email,
-      action: "CREATE_USER",
-      entityType: "OTHER",
-      entityId: row.userId,
-      details: { name: row.name, email: row.email, role: row.role },
+      await tx.insert(appPasswordReset).values({
+        userId: createdRow.userId,
+        tokenHash,
+        purpose: "INVITATION",
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      });
+
+      return [createdRow];
     });
+
+    const baseUrl = process.env.APP_BASE_URL || "https://cloudguard.coreitgroup.org";
+    const setupUrl = new URL("/reset-password", baseUrl);
+    setupUrl.searchParams.set("token", rawToken);
+
+    try {
+      await sendUserInvitationEmail(row.email, row.name, setupUrl.toString());
+    } catch (mailError) {
+      console.error("[users/create] Invitation email delivery failed:", mailError);
+
+      try {
+        await audit({
+          actorType: "USER",
+          actorId: currentUser.userId,
+          action: "CREATE_USER_INVITATION_FAILED",
+          entityType: "OTHER",
+          entityId: row.userId,
+          details: { email: row.email, role: row.role },
+        });
+      } catch (auditError) {
+        console.error("[users/create] Failure audit could not be recorded:", auditError);
+      }
+
+      return fail(
+        "INTERNAL_ERROR",
+        "The account was created, but the invitation email could not be sent. An administrator must resend the invitation.",
+        [{ field: "email", message: "invitation_delivery_failed" }],
+        503,
+      );
+    }
+
+    try {
+      await audit({
+        actorType: "USER",
+        actorId: currentUser.userId,
+        action: "CREATE_USER",
+        entityType: "OTHER",
+        entityId: row.userId,
+        details: { name: row.name, email: row.email, role: row.role, invitation: "sent" },
+      });
+    } catch (auditError) {
+      console.error("[users/create] Success audit could not be recorded:", auditError);
+    }
 
     return created(
       {
@@ -124,15 +182,15 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
         email: row.email,
         role: row.role,
         active: row.active,
+        invitationSent: true,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       },
-      "تم إنشاء المستخدم.",
+      "User created and invitation email sent.",
     );
   } catch (e) {
-    /* 23505 = unique_violation */
     if (typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "23505") {
-      return fail("CONFLICT", "الإيميل مستخدم بالفعل.", [{ field: "email", message: "duplicate" }], 409);
+      return fail("CONFLICT", "This email address is already in use.", [{ field: "email", message: "duplicate" }], 409);
     }
     throw e;
   }

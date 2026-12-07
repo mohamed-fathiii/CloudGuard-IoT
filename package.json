@@ -10,7 +10,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "preflight": "node scripts/preflight.mjs",
-    "db:check": "node --env-file=.env scripts/healthcheck.mjs",
+    "db:check": "node -r dotenv/config scripts/healthcheck.mjs",
     "db:push": "drizzle-kit push --force",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
@@ -20,11 +20,13 @@
     "db:sql": "node --env-file=.env scripts/run-sql.mjs",
     "db:export": "node --env-file=.env scripts/export-csv.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "^15.1.0",
+    "nodemailer": "^10.6.4",
     "postgres": "^3.4.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -32,6 +34,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "dotenv": "^16.4.7",

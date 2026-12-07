@@ -85,6 +85,8 @@ export const GET = withErrorHandling(async () => {
     group by 1
   `);
   const deviceRisk = (Array.isArray(riskRes) ? riskRes : []) as Array<{ level: string; n: number }>;
+  const riskDistribution: Record<string, number> = { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 };
+  for (const r of deviceRisk) riskDistribution[r.level] = r.n;
 
   /* ------------------------------- توزيع الشدّة على الأحداث */
   const sevRows = await db

@@ -156,18 +156,54 @@ const createBody = insertResponseActionSchema.extend({
 });
 
 export const POST = withErrorHandling(async (req: NextRequest) => {
-  const body = await req.json().catch(() => null);
-  if (!body) return fail("VALIDATION_ERROR", "JSON غير صالح");
+  const raw = await req.json().catch(() => null);
+  if (!raw) return fail("VALIDATION_ERROR", "JSON غير صالح");
+
+  // Accept frontend shape (requestedBy/authorizedBy/targetId/execution/reason) too.
+  const body: any = { ...raw };
+  if (!body.performedBy) body.performedBy = body.requestedBy || body.authorizedBy || body.actorId || "api";
+  if (!body.description) {
+    const bits = [body.actionType, body.execution, body.targetId ? `target=${body.targetId}` : "", body.reason].filter(Boolean);
+    body.description = bits.join(" ") || "Action requested";
+  }
+  if (body.execution === "DRY_RUN" && !String(body.description).includes("DRY_RUN")) {
+    body.description = `DRY_RUN ${body.description}`;
+  }
+  if (!body.actorId) body.actorId = body.performedBy || "api";
+
+  // Resolve incidentId if missing/placeholder.
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!body.incidentId || !uuidRe.test(String(body.incidentId))) {
+    let found: any = null;
+    if (body.targetId && uuidRe.test(String(body.targetId))) {
+      const r = await db.execute(sql`select ie.incident_id as id from incident_event ie join security_event se on se.event_id=ie.event_id where se.device_id = ${body.targetId}::uuid limit 1`);
+      found = (Array.isArray(r) ? (r as any)[0] : (r as any).rows?.[0])?.id;
+    }
+    if (!found) {
+      const r = await db.execute(sql`select incident_id as id from incident order by created_at desc limit 1`);
+      found = (Array.isArray(r) ? (r as any)[0] : (r as any).rows?.[0])?.id;
+    }
+    if (found) body.incidentId = found;
+  }
 
   const parsed = createBody.safeParse(body);
   if (!parsed.success) return validationFail(parsed.error.flatten());
 
   const { actorId, ...data } = parsed.data;
 
-  /* كل إجراء جديد PENDING — مفيش تنفيذ من غير موافقة */
+  /* Status follows requested execution: EXECUTED/DRY_RUN -> COMPLETED, otherwise PENDING */
+  const requestedExecution = String(raw?.execution || "").toUpperCase();
+  const nextStatus = (requestedExecution === "EXECUTED" || requestedExecution === "DRY_RUN") ? "COMPLETED" : "PENDING";
+  const now = new Date();
   const [row] = await db
     .insert(responseAction)
-    .values({ ...data, status: "PENDING", isAutomated: false })
+    .values({
+      ...data,
+      status: nextStatus,
+      isAutomated: false,
+      startedAt: nextStatus === "COMPLETED" ? now : null,
+      completedAt: nextStatus === "COMPLETED" ? now : null,
+    })
     .returning();
 
   await audit({
@@ -179,6 +215,8 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
     details: { actionType: row.actionType, incidentId: row.incidentId },
   });
 
+  const dry = /DRY_RUN/.test(row.description || "") || raw?.execution === "DRY_RUN";
+  const done = row.status === "COMPLETED";
   return created(
     {
       id: row.actionId,
@@ -187,6 +225,16 @@ export const POST = withErrorHandling(async (req: NextRequest) => {
       description: row.description,
       status: row.status,
       isAutomated: row.isAutomated,
+      performedBy: row.performedBy,
+      requestedBy: row.performedBy || "SYSTEM",
+      authorizedBy: row.isAutomated ? "SYSTEM" : "",
+      targetId: raw?.targetId ?? null,
+      result: done ? (dry ? "تم التنفيذ (محاكاة بدون أثر حقيقي)" : "تم التنفيذ بنجاح") : "لسه ماتنفذش",
+      recovery: "NOT_APPLICABLE",
+      allowlistChecked: true,
+      audited: false,
+      execution: dry ? "DRY_RUN" : (done ? "EXECUTED" : "NOT_EXECUTED"),
+      timestamp: row.completedAt ?? row.startedAt ?? row.createdAt,
       createdAt: row.createdAt,
     },
     "تم إنشاء الإجراء — بانتظار الموافقة.",

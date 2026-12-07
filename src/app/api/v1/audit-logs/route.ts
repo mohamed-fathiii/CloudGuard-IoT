@@ -35,8 +35,8 @@ export const GET = withErrorHandling(async (req: NextRequest) => {
   if (actorType && actorType !== "ALL") filters.push(eq(auditLog.actorType, actorType));
   if (actorId) filters.push(eq(auditLog.actorId, actorId));
   if (entityType && entityType !== "ALL") filters.push(eq(auditLog.entityType, entityType));
-  if (action) filters.push(eq(auditLog.action, action));
-  if (search) {
+  if (action && action !== "ALL") filters.push(eq(auditLog.action, action));
+  if (search && search.trim()) {
     const like = `%${search}%`;
     const cond = or(ilike(auditLog.actorId, like), ilike(auditLog.action, like));
     if (cond) filters.push(cond);
